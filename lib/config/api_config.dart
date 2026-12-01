@@ -7,6 +7,7 @@ class ApiConfig {
   static const String edit = '$baseUrl/edit.php';
   static const String delete = '$baseUrl/delete.php';
   static const String syncCheapShark = '$baseUrl/sync_cheapshark.php';
+  static const String login = '$baseUrl/login.php';
 
   /// Jumlah deal CheapShark yang diambil setiap kali sinkron.
   static const int cheapSharkJumlah = 100;

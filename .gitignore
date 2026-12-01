@@ -46,3 +46,9 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Firebase_option
+lib/firebase_options.dart
+
+# google-services json
+/android/app/google-services.json
