@@ -1,9 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../providers/auth_provider.dart';
 import 'discover_page.dart';
+import 'login_page.dart';
 
 /// Tampilan awal aplikasi memakai DIGI / Mark dari FigCraft.
+/// Splash juga menunggu status login Firebase sebelum memilih halaman.
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
 
@@ -15,12 +21,27 @@ class _SplashPageState extends State<SplashPage> {
   @override
   void initState() {
     super.initState();
-    Future<void>.delayed(Duration(milliseconds: 1400), () {
-      if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => const DiscoverPage()),
-      );
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _arahkan());
+  }
+
+  Future<void> _arahkan() async {
+    final auth = context.read<AuthProvider>();
+
+    // Init Google sengaja tidak di-await: kalau Play Services/Credential
+    // Manager lambat, splash tetap harus berpindah halaman.
+    unawaited(auth.initialize());
+
+    // Beri waktu logo tampil. Status user sudah tersedia sinkron dari
+    // FirebaseAuth.currentUser di dalam initialize().
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    if (!mounted) return;
+
+    final masuk = auth.isLoggedIn;
+    debugPrint('Splash -> ${masuk ? "DiscoverPage" : "LoginPage"}');
+    final halaman = masuk ? const DiscoverPage() : const LoginPage();
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(builder: (_) => halaman),
+    );
   }
 
   @override

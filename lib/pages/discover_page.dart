@@ -12,6 +12,7 @@ import '../widgets/top_deals_carousel.dart';
 import '../widgets/trending_drop_tile.dart';
 import 'game_detail_page.dart';
 import 'promo_form_page.dart';
+import 'realtime_promo_page.dart';
 import '../config/app_theme.dart';
 
 class DiscoverPage extends StatefulWidget {
@@ -160,6 +161,8 @@ class _DiscoverPageState extends State<DiscoverPage> {
                       ),
                       const SizedBox(height: 12),
                       CheapSharkSyncButton(),
+                      const SizedBox(height: 12),
+                      const _RealtimePromoEntry(),
                       SizedBox(height: 20),
                       if (provider.loading && promos.isEmpty)
                         Padding(
@@ -230,7 +233,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
                                       _bukaDetail(context, promo.idPromo),
                                   child: TrendingDropTile(
                                     title: promo.namaGame,
-                                    platform: promo.platform,
+                                    platform: promo.platformRingkas,
                                     originalPrice: promo.formatHargaAwal,
                                     currentPrice: promo.formatHargaDiskon,
                                     discount: promo.labelDiskon,
@@ -317,6 +320,37 @@ class _SectionHeading extends StatelessWidget {
           style: TextStyle(color: context.palette.textMuted, fontSize: 12),
         ),
       ],
+    );
+  }
+}
+
+class _RealtimePromoEntry extends StatelessWidget {
+  const _RealtimePromoEntry();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: context.palette.text,
+          side: BorderSide(color: context.palette.border),
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+        onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => const RealtimePromoPage(),
+            ),
+          );
+        },
+        icon: Icon(Icons.bolt, size: 16, color: context.palette.accent),
+        label: const Text('Flash Sale Realtime'),
+      ),
     );
   }
 }
