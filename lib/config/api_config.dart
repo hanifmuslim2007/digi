@@ -1,6 +1,9 @@
 class ApiConfig {
-  static const String host = '192.168.1.6';
+  static const String host = '192.168.1.7';
   static const String baseUrl = 'http://$host/api_digi';
+
+  /// Server Socket.IO (Node.js) untuk fitur realtime.
+  static const String socketUrl = 'http://$host:3000';
 
   static const String read = '$baseUrl/read.php';
   static const String create = '$baseUrl/create.php';

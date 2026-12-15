@@ -8,12 +8,16 @@ import 'firebase_options.dart';
 import 'pages/splash_page.dart';
 import 'providers/auth_provider.dart';
 import 'providers/promo_game_provider.dart';
+import 'providers/realtime_promo_provider.dart';
 import 'providers/theme_mode_provider.dart';
+import 'services/notification_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await initializeDateFormatting('id_ID');
+  await NotificationService().init();
+  await NotificationService().requestNotificationPermission();
   runApp(const DigiApp());
 }
 
@@ -29,6 +33,7 @@ class DigiApp extends StatelessWidget {
         ),
         ChangeNotifierProvider(create: (_) => ThemeModeProvider()),
         ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider(create: (_) => RealtimePromoProvider()),
       ],
       child: const RootApp(),
     );
