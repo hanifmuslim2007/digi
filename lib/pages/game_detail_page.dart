@@ -4,7 +4,9 @@ import 'package:share_plus/share_plus.dart';
 
 import '../config/app_keys.dart';
 import '../models/promo_game.dart';
+import '../providers/auth_provider.dart';
 import '../providers/promo_game_provider.dart';
+import '../providers/wishlist_provider.dart';
 import '../widgets/bottom_action_bar.dart';
 import '../widgets/game_detail_header.dart';
 import '../widgets/price_history_chart.dart';
@@ -18,7 +20,8 @@ class GameDetailPage extends StatelessWidget {
   final int idPromo;
 
   Future<void> _bagikan(PromoGame promo) async {
-    final teks = '${promo.namaGame} — ${promo.labelDiskon}\n'
+    final teks =
+        '${promo.namaGame} — ${promo.labelDiskon}\n'
         '${promo.daftarPlatform.join(', ')} · ${promo.formatHargaDiskon} '
         '(dari ${promo.formatHargaAwal})\n'
         'Berlaku sampai ${promo.formatBatasPromo}.\n'
@@ -72,7 +75,11 @@ class GameDetailPage extends StatelessWidget {
     );
     if (konfirmasi != true || !context.mounted) return;
 
-    final berhasil = await context.read<PromoGameProvider>().deletePromo(idPromo);
+    final token = context.read<AuthProvider>().sessionToken;
+    final berhasil = await context.read<PromoGameProvider>().deletePromo(
+      idPromo,
+      token: token,
+    );
     if (!context.mounted) return;
     scaffoldMessengerKey.currentState?.showSnackBar(
       SnackBar(
@@ -123,6 +130,9 @@ class GameDetailPage extends StatelessWidget {
 
     final promo = hasil.first;
     final kedaluwarsa = promo.isKedaluwarsa || !promo.isAktif;
+    final isAdmin = context.watch<AuthProvider>().isAdmin;
+    final wishlist = context.watch<WishlistProvider>();
+    final isWishlisted = wishlist.isWishlisted(promo.idPromo);
 
     return Scaffold(
       backgroundColor: context.palette.background,
@@ -201,7 +211,9 @@ class GameDetailPage extends StatelessWidget {
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            promo.isAktif ? 'Promo kedaluwarsa' : 'Promo nonaktif',
+                            promo.isAktif
+                                ? 'Promo kedaluwarsa'
+                                : 'Promo nonaktif',
                             style: TextStyle(
                               color: context.palette.dangerSoft,
                               fontSize: 10,
@@ -268,35 +280,42 @@ class GameDetailPage extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () => _ubah(context, promo),
-                            icon: const Icon(Icons.edit_outlined, size: 16),
-                            label: const Text('Ubah Promo'),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: context.palette.text,
-                              side: BorderSide(color: context.palette.border),
-                              padding: const EdgeInsets.symmetric(vertical: 12),
+                    if (isAdmin)
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => _ubah(context, promo),
+                              icon: const Icon(Icons.edit_outlined, size: 16),
+                              label: const Text('Ubah Promo'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: context.palette.text,
+                                side: BorderSide(color: context.palette.border),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () => _hapus(context, promo),
-                            icon: const Icon(Icons.delete_outline, size: 16),
-                            label: const Text('Hapus'),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: context.palette.danger,
-                              side: const BorderSide(color: Color(0x66E06B6B)),
-                              padding: const EdgeInsets.symmetric(vertical: 12),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => _hapus(context, promo),
+                              icon: const Icon(Icons.delete_outline, size: 16),
+                              label: const Text('Hapus'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: context.palette.danger,
+                                side: const BorderSide(
+                                  color: Color(0x66E06B6B),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
                     if (promo.deskripsi.isNotEmpty) ...[
                       const SizedBox(height: 18),
                       Text(
@@ -329,9 +348,29 @@ class GameDetailPage extends StatelessWidget {
       bottomNavigationBar: BottomActionBar(
         platform: promo.platformRingkas,
         storeUrl: promo.storeUrl,
-        onWishlist: () {
+        isWishlisted: isWishlisted,
+        onWishlist: () async {
+          final auth = context.read<AuthProvider>();
+          final wish = context.read<WishlistProvider>();
+          await wish.bindToOwner(auth.accountKey);
+          if (!context.mounted) return;
+
+          final existing = wish.entryFor(promo.idPromo);
+          final added = wish.toggle(promo);
           scaffoldMessengerKey.currentState?.showSnackBar(
-            SnackBar(content: Text('${promo.namaGame} ditambahkan ke wishlist')),
+            SnackBar(
+              content: Text(
+                added
+                    ? '${promo.namaGame} ditambahkan ke wishlist'
+                    : '${promo.namaGame} dihapus dari wishlist',
+              ),
+              action: added || existing == null
+                  ? null
+                  : SnackBarAction(
+                      label: 'Urungkan',
+                      onPressed: () => wish.restore(existing),
+                    ),
+            ),
           );
         },
       ),

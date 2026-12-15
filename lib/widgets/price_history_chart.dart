@@ -47,7 +47,10 @@ class PriceHistoryChart extends StatelessWidget {
               ),
               child: Text(
                 'Last 6 months',
-                style: TextStyle(color: context.palette.textMuted, fontSize: 10),
+                style: TextStyle(
+                  color: context.palette.textMuted,
+                  fontSize: 10,
+                ),
               ),
             ),
           ],
@@ -69,14 +72,17 @@ class PriceHistoryChart extends StatelessWidget {
                         child: Text(
                           labels[index],
                           style: TextStyle(
-                            color: context.palette.textSubtle,
-                            fontSize: 9,
+                            color: context.palette.textMuted,
+                            fontSize: 10,
                           ),
                         ),
                       ),
                       SizedBox(width: 10),
                       Expanded(
-                        child: Divider(height: 1, color: context.palette.border),
+                        child: Divider(
+                          height: 1,
+                          color: context.palette.border,
+                        ),
                       ),
                     ],
                   ),
@@ -90,7 +96,10 @@ class PriceHistoryChart extends StatelessWidget {
                   decoration: ShapeDecoration(
                     color: context.palette.accent,
                     shape: OvalBorder(
-                      side: BorderSide(width: 2, color: context.palette.background),
+                      side: BorderSide(
+                        width: 2,
+                        color: context.palette.background,
+                      ),
                     ),
                   ),
                 ),
@@ -114,8 +123,8 @@ class PriceHistoryChart extends StatelessWidget {
                       Text(
                         month,
                         style: TextStyle(
-                          color: context.palette.textSubtle,
-                          fontSize: 9,
+                          color: context.palette.textMuted,
+                          fontSize: 10,
                           fontWeight: FontWeight.w500,
                         ),
                       ),

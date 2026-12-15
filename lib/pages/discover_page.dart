@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/promo_game.dart';
+import '../providers/auth_provider.dart';
 import '../providers/promo_game_provider.dart';
+import '../providers/realtime_promo_provider.dart';
 import '../widgets/cheapshark_sync_button.dart';
 import '../widgets/custom_search_bar.dart';
 import '../widgets/discover_bottom_nav.dart';
@@ -10,9 +12,12 @@ import '../widgets/discover_header.dart';
 import '../widgets/platform_filter_row.dart';
 import '../widgets/top_deals_carousel.dart';
 import '../widgets/trending_drop_tile.dart';
+import 'alerts_page.dart';
 import 'game_detail_page.dart';
+import 'profile_page.dart';
 import 'promo_form_page.dart';
 import 'realtime_promo_page.dart';
+import 'wishlist_page.dart';
 import '../config/app_theme.dart';
 
 class DiscoverPage extends StatefulWidget {
@@ -34,7 +39,9 @@ class _DiscoverPageState extends State<DiscoverPage> {
   List<PromoGame> _trending(PromoGameProvider provider) {
     final topDeals = provider.topDeals;
     return provider.filteredPromos
-        .where((promo) => !topDeals.any((item) => item.idPromo == promo.idPromo))
+        .where(
+          (promo) => !topDeals.any((item) => item.idPromo == promo.idPromo),
+        )
         .toList();
   }
 
@@ -42,6 +49,13 @@ class _DiscoverPageState extends State<DiscoverPage> {
   void initState() {
     super.initState();
     _scrollController.addListener(_saatGulir);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final auth = context.read<AuthProvider>();
+      final realtime = context.read<RealtimePromoProvider>();
+      realtime.setRole(auth.role);
+      realtime.connect();
+    });
   }
 
   @override
@@ -63,7 +77,8 @@ class _DiscoverPageState extends State<DiscoverPage> {
     final trending = _trending(provider);
     final adaLokal = _visibleCount < trending.length;
     final sekarang = DateTime.now();
-    final bolehRefresh = _terakhirRefresh == null ||
+    final bolehRefresh =
+        _terakhirRefresh == null ||
         sekarang.difference(_terakhirRefresh!) > Duration(seconds: 15);
     if (!adaLokal && !bolehRefresh) return;
 
@@ -73,8 +88,10 @@ class _DiscoverPageState extends State<DiscoverPage> {
         await Future<void>.delayed(Duration(milliseconds: 650));
         if (!mounted) return;
         setState(() {
-          _visibleCount =
-              (_visibleCount + _jumlahPerHalaman).clamp(0, trending.length);
+          _visibleCount = (_visibleCount + _jumlahPerHalaman).clamp(
+            0,
+            trending.length,
+          );
         });
       } else {
         await provider.loadPromos();
@@ -88,15 +105,14 @@ class _DiscoverPageState extends State<DiscoverPage> {
   void _bukaDetail(BuildContext context, int idPromo) {
     Navigator.push(
       context,
-      MaterialPageRoute<void>(
-        builder: (_) => GameDetailPage(idPromo: idPromo),
-      ),
+      MaterialPageRoute<void>(builder: (_) => GameDetailPage(idPromo: idPromo)),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<PromoGameProvider>();
+    final isAdmin = context.watch<AuthProvider>().isAdmin;
     final promos = provider.filteredPromos;
     final topDeals = provider.topDeals;
     final trending = _trending(provider);
@@ -121,20 +137,20 @@ class _DiscoverPageState extends State<DiscoverPage> {
 
     return Scaffold(
       backgroundColor: context.palette.background,
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: context.palette.accent,
-        foregroundColor: context.palette.onAccent,
-        tooltip: 'Tambah promo',
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute<void>(
-              builder: (_) => PromoFormPage(),
+      floatingActionButton: !isAdmin
+          ? null
+          : FloatingActionButton(
+              backgroundColor: context.palette.accent,
+              foregroundColor: context.palette.onAccent,
+              tooltip: 'Tambah promo (Admin)',
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(builder: (_) => PromoFormPage()),
+                );
+              },
+              child: Icon(Icons.add),
             ),
-          );
-        },
-        child: Icon(Icons.add),
-      ),
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
@@ -149,21 +165,23 @@ class _DiscoverPageState extends State<DiscoverPage> {
               children: [
                 DiscoverHeader(),
                 Padding(
-                  padding: EdgeInsets.fromLTRB(24, 8, 24, 96),
+                  padding: EdgeInsets.fromLTRB(20, 8, 20, 96),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       CustomSearchBar(onChanged: provider.setQuery),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 12),
                       PlatformFilterRow(
                         selected: provider.platform,
                         onChanged: provider.setPlatform,
                       ),
                       const SizedBox(height: 12),
-                      CheapSharkSyncButton(),
-                      const SizedBox(height: 12),
-                      const _RealtimePromoEntry(),
-                      SizedBox(height: 20),
+                      if (isAdmin) ...[
+                        CheapSharkSyncButton(),
+                        const SizedBox(height: 10),
+                        const _RealtimePromoEntry(),
+                      ],
+                      const SizedBox(height: 20),
                       if (provider.loading && promos.isEmpty)
                         Padding(
                           padding: EdgeInsets.symmetric(vertical: 64),
@@ -216,30 +234,78 @@ class _DiscoverPageState extends State<DiscoverPage> {
                         const SizedBox(height: 8),
                         if (trending.isEmpty && adaFilter)
                           Padding(
-                            padding: EdgeInsets.symmetric(vertical: 24),
+                            padding: const EdgeInsets.symmetric(vertical: 24),
+                            child: Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.search_off_outlined,
+                                    color: context.palette.iconColor,
+                                    size: 28,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'Game tidak ditemukan. Coba kata kunci atau filter lain.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: context.palette.textMuted,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        else if (promos.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 24),
                             child: Center(
                               child: Text(
-                                'No games found',
-                                style: TextStyle(color: context.palette.textMuted),
+                                'Belum ada promo. Tarik ke bawah untuk memperbarui.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: context.palette.textMuted,
+                                  fontSize: 12,
+                                ),
                               ),
                             ),
                           )
                         else if (trendingTampil.isNotEmpty)
                           Column(
                             children: [
-                              for (final promo in trendingTampil)
+                              for (
+                                var i = 0;
+                                i < trendingTampil.length;
+                                i++
+                              ) ...[
+                                if (i > 0)
+                                  Divider(
+                                    height: 1,
+                                    indent: 66,
+                                    color: context.palette.border,
+                                  ),
                                 GestureDetector(
-                                  onTap: () =>
-                                      _bukaDetail(context, promo.idPromo),
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () => _bukaDetail(
+                                    context,
+                                    trendingTampil[i].idPromo,
+                                  ),
                                   child: TrendingDropTile(
-                                    title: promo.namaGame,
-                                    platform: promo.platformRingkas,
-                                    originalPrice: promo.formatHargaAwal,
-                                    currentPrice: promo.formatHargaDiskon,
-                                    discount: promo.labelDiskon,
-                                    imageUrl: promo.gambarGame,
+                                    title: trendingTampil[i].namaGame,
+                                    platform: trendingTampil[i].platformRingkas,
+                                    store: trendingTampil[i].daftarToko.join(
+                                      ', ',
+                                    ),
+                                    originalPrice:
+                                        trendingTampil[i].formatHargaAwal,
+                                    currentPrice:
+                                        trendingTampil[i].formatHargaDiskon,
+                                    discount: trendingTampil[i].labelDiskon,
+                                    imageUrl: trendingTampil[i].gambarGame,
                                   ),
                                 ),
+                              ],
                             ],
                           ),
                         if (_loadingMore)
@@ -276,7 +342,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
                                     ? 'Gulir bawah untuk melihat lagi'
                                     : 'Semua promo sudah ditampilkan',
                                 style: TextStyle(
-                                  color: context.palette.textSubtle,
+                                  color: context.palette.textMuted,
                                   fontSize: 11,
                                 ),
                               ),
@@ -291,7 +357,26 @@ class _DiscoverPageState extends State<DiscoverPage> {
           ),
         ),
       ),
-      bottomNavigationBar: DiscoverBottomNav(),
+      bottomNavigationBar: DiscoverBottomNav(
+        onWishlist: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const WishlistPage()),
+          );
+        },
+        onAlerts: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const AlertsPage()),
+          );
+        },
+        onProfile: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const ProfilePage()),
+          );
+        },
+      ),
     );
   }
 }
@@ -329,27 +414,96 @@ class _RealtimePromoEntry extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      child: OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: context.palette.text,
-          side: BorderSide(color: context.palette.border),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-        onPressed: () {
+    final pal = context.palette;
+    final realtime = context.watch<RealtimePromoProvider>();
+    final count = realtime.announcements.length;
+
+    return Material(
+      color: pal.surfaceAlt,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute<void>(
-              builder: (_) => const RealtimePromoPage(),
-            ),
+            MaterialPageRoute<void>(builder: (_) => const RealtimePromoPage()),
           );
         },
-        icon: Icon(Icons.bolt, size: 16, color: context.palette.accent),
-        label: const Text('Flash Sale Realtime'),
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          height: 46,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: pal.border),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: pal.accent,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(Icons.bolt, size: 16, color: pal.onAccent),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Flash Sale Realtime',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: pal.text,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (realtime.isConnected) ...[
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: pal.success,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'Live',
+                  style: TextStyle(
+                    color: pal.success,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+              if (count > 0)
+                Container(
+                  constraints: const BoxConstraints(minWidth: 22),
+                  height: 22,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: pal.accent,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '$count',
+                    style: TextStyle(
+                      color: pal.onAccent,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              const SizedBox(width: 4),
+              Icon(Icons.chevron_right, size: 18, color: pal.iconColor),
+            ],
+          ),
+        ),
       ),
     );
   }

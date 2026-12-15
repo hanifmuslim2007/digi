@@ -27,7 +27,8 @@ class PromoGameProvider extends ChangeNotifier {
   List<PromoGame> get filteredPromos {
     final kata = _query.trim().toLowerCase();
     return _promos.where((promo) {
-      final cocokKata = kata.isEmpty ||
+      final cocokKata =
+          kata.isEmpty ||
           promo.namaGame.toLowerCase().contains(kata) ||
           promo.platform.toLowerCase().contains(kata) ||
           promo.toko.toLowerCase().contains(kata) ||
@@ -71,12 +72,12 @@ class PromoGameProvider extends ChangeNotifier {
     }
   }
 
-  Future<SyncResult?> syncFromCheapShark() async {
+  Future<SyncResult?> syncFromCheapShark({String? token}) async {
     _syncing = true;
     _error = null;
     notifyListeners();
     try {
-      final hasil = await _service.syncCheapShark();
+      final hasil = await _service.syncCheapShark(token: token);
       await loadPromos();
       return hasil;
     } catch (e) {
@@ -88,12 +89,14 @@ class PromoGameProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> createPromo(PromoGame promo) async {
-    return _jalankan(() => _service.createPromo(promo));
+  Future<bool> createPromo(PromoGame promo, {String? token}) async {
+    return _jalankan(() => _service.createPromo(promo, token: token));
   }
 
-  Future<bool> updatePromo(PromoGame promo) async {
-    final berhasil = await _jalankan(() => _service.updatePromo(promo));
+  Future<bool> updatePromo(PromoGame promo, {String? token}) async {
+    final berhasil = await _jalankan(
+      () => _service.updatePromo(promo, token: token),
+    );
     if (berhasil) {
       final index = _promos.indexWhere((item) => item.idPromo == promo.idPromo);
       if (index != -1) {
@@ -104,8 +107,10 @@ class PromoGameProvider extends ChangeNotifier {
     return berhasil;
   }
 
-  Future<bool> deletePromo(int id) async {
-    final berhasil = await _jalankan(() => _service.deletePromo(id));
+  Future<bool> deletePromo(int id, {String? token}) async {
+    final berhasil = await _jalankan(
+      () => _service.deletePromo(id, token: token),
+    );
     if (berhasil) {
       _promos.removeWhere((item) => item.idPromo == id);
       notifyListeners();
@@ -140,10 +145,25 @@ class PromoGameProvider extends ChangeNotifier {
         // CheapShark hanya menyediakan toko PC; semua platform toko tersebut
         // harus tetap masuk filter "PC".
         const pc = [
-          'steam', 'epic', 'gog', 'ubisoft', 'humble', 'fanatical',
-          'gamebillet', 'wingamestore', 'amazon', 'gamestop', 'origin',
-          'blizzard', 'gamesplanet', '2game', 'voidu', 'indiegala',
-          'dlgamer', 'gamersgate', 'pc',
+          'steam',
+          'epic',
+          'gog',
+          'ubisoft',
+          'humble',
+          'fanatical',
+          'gamebillet',
+          'wingamestore',
+          'amazon',
+          'gamestop',
+          'origin',
+          'blizzard',
+          'gamesplanet',
+          '2game',
+          'voidu',
+          'indiegala',
+          'dlgamer',
+          'gamersgate',
+          'pc',
         ];
         return pc.any(cocok);
       case 'PS5':

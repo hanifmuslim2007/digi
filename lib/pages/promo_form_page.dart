@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../config/api_config.dart';
 import '../config/app_keys.dart';
 import '../models/promo_game.dart';
+import '../providers/auth_provider.dart';
 import '../providers/promo_game_provider.dart';
 import '../config/app_theme.dart';
 
@@ -115,7 +116,9 @@ class _PromoFormPageState extends State<PromoFormPage> {
     final diskon = _angka(_hargaDiskon.text) ?? 0;
     if (diskon > awal) {
       scaffoldMessengerKey.currentState?.showSnackBar(
-        SnackBar(content: Text('Harga diskon tidak boleh lebih besar dari harga awal')),
+        SnackBar(
+          content: Text('Harga diskon tidak boleh lebih besar dari harga awal'),
+        ),
       );
       return;
     }
@@ -136,19 +139,20 @@ class _PromoFormPageState extends State<PromoFormPage> {
     );
 
     final provider = context.read<PromoGameProvider>();
+    final token = context.read<AuthProvider>().sessionToken;
     final berhasil = _modeEdit
-        ? await provider.updatePromo(promo)
-        : await provider.createPromo(promo);
+        ? await provider.updatePromo(promo, token: token)
+        : await provider.createPromo(promo, token: token);
 
     if (!mounted) return;
     setState(() => _saving = false);
     final pesan = berhasil
         ? (_modeEdit
-            ? 'Promo berhasil diperbarui'
-            : 'Promo berhasil ditambahkan')
+              ? 'Promo berhasil diperbarui'
+              : 'Promo berhasil ditambahkan')
         : (provider.error?.trim().isNotEmpty ?? false
-            ? provider.error!
-            : 'Gagal menyimpan promo. Cek koneksi ke API.');
+              ? provider.error!
+              : 'Gagal menyimpan promo. Cek koneksi ke API.');
     scaffoldMessengerKey.currentState?.showSnackBar(
       SnackBar(content: Text(pesan)),
     );
@@ -184,16 +188,18 @@ class _PromoFormPageState extends State<PromoFormPage> {
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: _platformController,
-                  decoration: _decor(
-                    'Platform',
-                    hint: 'Contoh: Steam, Epic Games, PlayStation',
-                  ).copyWith(
-                    helperText: 'Boleh lebih dari satu, pisahkan dengan koma',
-                    helperStyle: TextStyle(
-                      color: context.palette.textSubtle,
-                      fontSize: 10,
-                    ),
-                  ),
+                  decoration:
+                      _decor(
+                        'Platform',
+                        hint: 'Contoh: Steam, Epic Games, PlayStation',
+                      ).copyWith(
+                        helperText:
+                            'Boleh lebih dari satu, pisahkan dengan koma',
+                        helperStyle: TextStyle(
+                          color: context.palette.textSubtle,
+                          fontSize: 10,
+                        ),
+                      ),
                   validator: (value) => (value == null || value.trim().isEmpty)
                       ? 'Platform wajib diisi'
                       : null,
@@ -208,7 +214,8 @@ class _PromoFormPageState extends State<PromoFormPage> {
                           decimal: true,
                         ),
                         decoration: _decor('Harga awal'),
-                        validator: (value) => _validasiAngka(value, 'Harga awal'),
+                        validator: (value) =>
+                            _validasiAngka(value, 'Harga awal'),
                       ),
                     ),
                     const SizedBox(width: 12),

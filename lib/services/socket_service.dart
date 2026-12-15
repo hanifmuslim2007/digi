@@ -5,6 +5,7 @@ import 'package:socket_io_client/socket_io_client.dart' as io;
 
 typedef PromoHandler = void Function(Map<String, dynamic> data);
 typedef PromoHistoryHandler = void Function(List<dynamic> data);
+typedef NotificationHandler = void Function(Map<String, dynamic> data);
 
 /// Koneksi Socket.IO global untuk fitur flash sale realtime.
 ///
@@ -14,6 +15,8 @@ typedef PromoHistoryHandler = void Function(List<dynamic> data);
 ///   semua client kecuali pengirim
 /// - server -> client : `promo:history`  daftar promo terakhir saat client
 ///   baru terhubung (opsional, tergantung server)
+/// - server -> client : `notification:received` notifikasi admin dari
+///   endpoint internal backend PHP
 ///
 /// Jika nama event di server berbeda, cukup ubah tiga konstanta di bawah.
 class SocketService {
@@ -24,11 +27,15 @@ class SocketService {
   static const String sendEvent = 'promo:send';
   static const String receivedEvent = 'promo:received';
   static const String historyEvent = 'promo:history';
+  static const String notificationReceivedEvent = 'notification:received';
+  static const String notificationHistoryEvent = 'notification:history';
 
   io.Socket? _socket;
   String? _serverUrl;
   PromoHandler? _onPromoReceived;
   PromoHistoryHandler? _onHistory;
+  NotificationHandler? _onNotificationReceived;
+  PromoHistoryHandler? _onNotificationHistory;
   VoidCallback? _onConnected;
   VoidCallback? _onDisconnected;
 
@@ -38,6 +45,8 @@ class SocketService {
     required String serverUrl,
     required PromoHandler onPromoReceived,
     PromoHistoryHandler? onHistory,
+    NotificationHandler? onNotificationReceived,
+    PromoHistoryHandler? onNotificationHistory,
     VoidCallback? onConnected,
     VoidCallback? onDisconnected,
   }) {
@@ -45,6 +54,8 @@ class SocketService {
       serverUrl: serverUrl,
       onPromoReceived: onPromoReceived,
       onHistory: onHistory,
+      onNotificationReceived: onNotificationReceived,
+      onNotificationHistory: onNotificationHistory,
       onConnected: onConnected,
       onDisconnected: onDisconnected,
     );
@@ -55,12 +66,16 @@ class SocketService {
     required String serverUrl,
     required PromoHandler onPromoReceived,
     PromoHistoryHandler? onHistory,
+    NotificationHandler? onNotificationReceived,
+    PromoHistoryHandler? onNotificationHistory,
     VoidCallback? onConnected,
     VoidCallback? onDisconnected,
   }) {
     _serverUrl = serverUrl;
     _onPromoReceived = onPromoReceived;
     _onHistory = onHistory;
+    _onNotificationReceived = onNotificationReceived;
+    _onNotificationHistory = onNotificationHistory;
     _onConnected = onConnected;
     _onDisconnected = onDisconnected;
 
@@ -144,6 +159,20 @@ class SocketService {
         _onHistory?.call(data);
       }
     });
+
+    s.off(notificationReceivedEvent);
+    s.on(notificationReceivedEvent, (data) {
+      if (data is Map) {
+        _onNotificationReceived?.call(Map<String, dynamic>.from(data));
+      }
+    });
+
+    s.off(notificationHistoryEvent);
+    s.on(notificationHistoryEvent, (data) {
+      if (data is List) {
+        _onNotificationHistory?.call(data);
+      }
+    });
   }
 
   void sendPromo(Map<String, dynamic> payload) {
@@ -175,6 +204,8 @@ class SocketService {
       serverUrl: _serverUrl!,
       onPromoReceived: _onPromoReceived!,
       onHistory: _onHistory,
+      onNotificationReceived: _onNotificationReceived,
+      onNotificationHistory: _onNotificationHistory,
       onConnected: _onConnected,
       onDisconnected: _onDisconnected,
     );

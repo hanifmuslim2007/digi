@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../config/app_theme.dart';
 
 class TrendingDropTile extends StatelessWidget {
@@ -10,10 +11,12 @@ class TrendingDropTile extends StatelessWidget {
     required this.currentPrice,
     required this.discount,
     required this.imageUrl,
+    this.store = '',
   });
 
   final String title;
   final String platform;
+  final String store;
   final String originalPrice;
   final String currentPrice;
   final String discount;
@@ -21,32 +24,35 @@ class TrendingDropTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pal = context.palette;
+    final meta = [platform, if (store.isNotEmpty) store].join(' • ');
+
     return SizedBox(
-      height: 70,
+      height: 66,
       child: Row(
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: Image.network(
               imageUrl,
-              width: 58,
-              height: 58,
+              width: 54,
+              height: 54,
               fit: BoxFit.cover,
               errorBuilder: (context, error, stackTrace) => SizedBox(
-                width: 58,
-                height: 58,
+                width: 54,
+                height: 54,
                 child: ColoredBox(
-                  color: context.palette.surfaceAlt,
+                  color: pal.surfaceAlt,
                   child: Icon(
                     Icons.videogame_asset_outlined,
-                    color: context.palette.textSubtle,
+                    color: pal.iconColor,
                     size: 24,
                   ),
                 ),
               ),
             ),
           ),
-          SizedBox(width: 12),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -57,50 +63,58 @@ class TrendingDropTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: context.palette.text,
+                    color: pal.text,
                     fontSize: 14,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                SizedBox(height: 7),
+                const SizedBox(height: 4),
                 Text(
-                  platform,
+                  meta,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: context.palette.textMuted,
-                    fontSize: 10,
-                  ),
+                  style: TextStyle(color: pal.textMuted, fontSize: 11),
                 ),
               ],
             ),
           ),
-          SizedBox(width: 8),
+          const SizedBox(width: 8),
           Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
                 currentPrice,
-                style: TextStyle(color: context.palette.text, fontSize: 17),
+                maxLines: 1,
+                style: TextStyle(
+                  color: pal.text,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-              SizedBox(height: 5),
+              const SizedBox(height: 3),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    originalPrice,
-                    style: TextStyle(
-                      color: context.palette.textSubtle,
-                      fontSize: 10,
-                      decoration: TextDecoration.lineThrough,
+                  Flexible(
+                    child: Text(
+                      originalPrice,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: pal.textMuted,
+                        fontSize: 10,
+                        decoration: TextDecoration.lineThrough,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 6),
                   Text(
                     discount,
                     style: TextStyle(
-                      color: context.palette.accent,
-                      fontSize: 10,
+                      color: pal.discount,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ],

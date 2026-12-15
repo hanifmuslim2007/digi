@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../config/app_theme.dart';
 
 class CustomSearchBar extends StatelessWidget {
@@ -8,46 +9,46 @@ class CustomSearchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pal = context.palette;
     return Container(
       height: 48,
-      padding: EdgeInsets.symmetric(horizontal: 15),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: ShapeDecoration(
-        color: context.palette.surface,
+        color: pal.inputBackground,
         shape: RoundedRectangleBorder(
-          side: BorderSide(color: context.palette.border),
+          side: BorderSide(color: pal.border),
           borderRadius: BorderRadius.circular(14),
         ),
       ),
       child: Row(
         children: [
-          Icon(Icons.search, color: context.palette.textMuted, size: 18),
-          SizedBox(width: 10),
+          Icon(Icons.search, color: pal.iconColor, size: 20),
+          const SizedBox(width: 10),
           Expanded(
             child: TextField(
               key: const Key('game-search-field'),
               onChanged: onChanged,
-              style: TextStyle(color: context.palette.text, fontSize: 13),
-              cursorColor: context.palette.accent,
+              style: TextStyle(color: pal.text, fontSize: 14),
+              cursorColor: pal.accent,
               decoration: InputDecoration(
-                hintText: 'Find your next game',
-                hintStyle: TextStyle(color: context.palette.textMuted, fontSize: 13),
+                hintText: 'Cari game yang kamu inginkan...',
+                hintStyle: TextStyle(color: pal.textSubtle, fontSize: 13),
                 border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
                 isDense: true,
                 contentPadding: EdgeInsets.zero,
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           SizedBox(
-            height: 20,
-            child: VerticalDivider(
-              width: 1,
-              thickness: 1,
-              color: context.palette.border,
-            ),
+            height: 22,
+            child: VerticalDivider(width: 1, thickness: 1, color: pal.border),
           ),
-          const SizedBox(width: 10),
-          Icon(Icons.tune, color: context.palette.textMuted, size: 18),
+          const SizedBox(width: 8),
+          Icon(Icons.tune, color: pal.iconColor, size: 20),
         ],
       ),
     );

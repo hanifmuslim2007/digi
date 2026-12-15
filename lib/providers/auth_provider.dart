@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
 
@@ -19,8 +21,21 @@ class AuthFailure implements Exception {
 
 /// State autentikasi global DiGi.
 ///
-/// Alurnya: Google Sign-In v7 -> Firebase Auth -> ID Token -> login.php.
+/// Google: Google Sign-In v7 -> Firebase Auth -> ID Token -> login.php.
+/// Email/password: backend PHP (`register.php`/`login_email.php`) dengan
+/// sesi token dari server yang disimpan secara aman di perangkat.
 class AuthProvider extends ChangeNotifier {
+  static const String _sessionTokenKey = 'digi_email_session_token';
+  static const String _emailUserIdKey = 'digi_email_user_id';
+  static const String _emailUserNameKey = 'digi_email_user_name';
+  static const String _emailUserEmailKey = 'digi_email_user_email';
+  static const String _emailUserRoleKey = 'digi_email_user_role';
+
+  final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
+
+  Map<String, dynamic>? _emailUser;
+  String? _sessionToken;
+  bool _sendingNotification = false;
   AuthProvider({FirebaseAuth? auth, GoogleSignIn? googleSignIn, Dio? dio})
     : _auth = auth ?? FirebaseAuth.instance,
       _googleSignIn = googleSignIn ?? GoogleSignIn.instance,
@@ -38,19 +53,46 @@ class AuthProvider extends ChangeNotifier {
   String? _serverMessage;
 
   User? get user => _user;
-  bool get isLoggedIn => _user != null;
+  Map<String, dynamic>? get emailUser => _emailUser;
+  bool get hasEmailSession => _emailUser != null;
+  String? get sessionToken => _sessionToken;
+  String? get role => _emailUser?['role']?.toString();
+  bool get isAdmin => role == 'admin';
+  bool get sendingNotification => _sendingNotification;
+  bool get isLoggedIn => _user != null || _emailUser != null;
   bool get ready => _ready;
   bool get signingIn => _signingIn;
   String? get error => _error;
   String? get serverMessage => _serverMessage;
 
+  /// Kunci lokal milik akun aktif untuk data per-pengguna seperti wishlist.
+  String? get accountKey {
+    final backendId = _emailUser?['id'];
+    if (backendId != null) return 'backend:$backendId';
+    final firebaseUser = _user;
+    if (firebaseUser != null) return 'firebase:${firebaseUser.uid}';
+    final email = _emailUser?['email']?.toString() ?? _user?.email;
+    if (email != null && email.isNotEmpty) return 'email:$email';
+    return null;
+  }
+
   String? get displayName {
     final user = _user;
-    if (user == null) return null;
-    final nama = user.displayName?.trim();
-    if (nama != null && nama.isNotEmpty) return nama;
-    final email = user.email;
-    return email == null ? 'Pemain DiGi' : email.split('@').first;
+    if (user != null) {
+      final nama = user.displayName?.trim();
+      if (nama != null && nama.isNotEmpty) return nama;
+      final email = user.email;
+      return email == null ? 'Pemain DiGi' : email.split('@').first;
+    }
+
+    final emailUser = _emailUser;
+    if (emailUser != null) {
+      final nama = emailUser['nama']?.toString().trim();
+      if (nama != null && nama.isNotEmpty) return nama;
+      final email = emailUser['email']?.toString();
+      return email == null ? 'Pemain DiGi' : email.split('@').first;
+    }
+    return null;
   }
 
   /// Dipanggil sekali dari SplashPage sebelum menentukan halaman awal.
@@ -61,6 +103,9 @@ class AuthProvider extends ChangeNotifier {
     _ready = true;
     notifyListeners();
     debugPrint('AuthProvider: currentUser = ${_user?.email ?? "null"}');
+
+    // Pulihkan sesi email/password (jika ada) dari secure storage.
+    unawaited(_restoreEmailSession());
 
     _authSubscription ??= _auth.authStateChanges().listen((user) {
       _user = user;
@@ -87,6 +132,329 @@ class AuthProvider extends ChangeNotifier {
       }
     } catch (e) {
       debugPrint('AuthProvider: Google Sign-In init dilewati: $e');
+    }
+  }
+
+  String _pesanEmailError(Object error, String fallback) {
+    if (error is AuthFailure) return error.message;
+    if (error is DioException) {
+      final data = error.response?.data;
+      if (data is Map && data['message'] != null) {
+        return data['message'].toString();
+      }
+      if (error.response == null) {
+        return 'Tidak bisa menghubungi server DiGi (${ApiConfig.host}). '
+            'Pastikan HP dan laptop satu WiFi, XAMPP aktif, dan IP masih benar.';
+      }
+    }
+    return fallback;
+  }
+
+  Future<bool> registerWithEmail({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    if (_signingIn) return false;
+
+    _signingIn = true;
+    _error = null;
+    _serverMessage = null;
+    notifyListeners();
+
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        ApiConfig.register,
+        data: {
+          'nama': name.trim(),
+          'email': email.trim().toLowerCase(),
+          'password': password,
+        },
+      );
+      final data = response.data;
+      if (data?['success'] != true) {
+        throw AuthFailure(data?['message']?.toString() ?? 'Registrasi gagal.');
+      }
+      _serverMessage = data?['message']?.toString();
+      return true;
+    } on AuthFailure catch (e) {
+      _error = e.message;
+      return false;
+    } catch (e) {
+      _error = _pesanEmailError(e, 'Registrasi gagal. Silakan coba lagi.');
+      return false;
+    } finally {
+      _signingIn = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    if (_signingIn) return false;
+
+    _signingIn = true;
+    _error = null;
+    _serverMessage = null;
+    notifyListeners();
+
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        ApiConfig.loginEmail,
+        data: {'email': email.trim().toLowerCase(), 'password': password},
+      );
+      final data = response.data;
+      if (data?['success'] != true) {
+        throw AuthFailure(data?['message']?.toString() ?? 'Login gagal.');
+      }
+
+      final token = data?['session_token']?.toString() ?? '';
+      final userData = data?['data'];
+      if (token.isEmpty || userData is! Map) {
+        throw const AuthFailure('Token sesi tidak ditemukan dari server.');
+      }
+
+      final user = Map<String, dynamic>.from(userData);
+      await _saveEmailSession(token, user);
+      _serverMessage = data?['message']?.toString();
+      debugPrint('AuthProvider: login email berhasil');
+      return true;
+    } on AuthFailure catch (e) {
+      _error = e.message;
+      return false;
+    } catch (e) {
+      _error = _pesanEmailError(e, 'Login gagal. Silakan coba lagi.');
+      return false;
+    } finally {
+      _signingIn = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> sendPasswordReset(String email) async {
+    if (_signingIn) return false;
+
+    _signingIn = true;
+    _error = null;
+    _serverMessage = null;
+    notifyListeners();
+
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        ApiConfig.forgotPassword,
+        data: {'email': email.trim().toLowerCase()},
+      );
+      final data = response.data;
+      if (data?['success'] != true) {
+        throw AuthFailure(
+          data?['message']?.toString() ?? 'Reset password gagal.',
+        );
+      }
+      _serverMessage = data?['message']?.toString();
+      return true;
+    } on AuthFailure catch (e) {
+      _error = e.message;
+      return false;
+    } catch (e) {
+      _error = _pesanEmailError(e, 'Reset password gagal. Silakan coba lagi.');
+      return false;
+    } finally {
+      _signingIn = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> resendVerification(String email) async {
+    if (_signingIn) return false;
+
+    _signingIn = true;
+    _error = null;
+    _serverMessage = null;
+    notifyListeners();
+
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        ApiConfig.resendVerification,
+        data: {'email': email.trim().toLowerCase()},
+      );
+      final data = response.data;
+      if (data?['success'] != true) {
+        throw AuthFailure(
+          data?['message']?.toString() ?? 'Gagal mengirim ulang verifikasi.',
+        );
+      }
+      _serverMessage = data?['message']?.toString();
+      return true;
+    } on AuthFailure catch (e) {
+      _error = e.message;
+      return false;
+    } catch (e) {
+      _error = _pesanEmailError(
+        e,
+        'Gagal mengirim ulang verifikasi. Silakan coba lagi.',
+      );
+      return false;
+    } finally {
+      _signingIn = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> createNotification({
+    required String title,
+    required String body,
+    required String target,
+  }) async {
+    final token = _sessionToken;
+    if (token == null || token.isEmpty) {
+      _error = 'Sesi berakhir. Silakan masuk kembali.';
+      notifyListeners();
+      return false;
+    }
+    if (_sendingNotification) return false;
+
+    _sendingNotification = true;
+    _error = null;
+    _serverMessage = null;
+    notifyListeners();
+
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        ApiConfig.createNotification,
+        data: {'title': title.trim(), 'body': body.trim(), 'target': target},
+        options: Options(headers: {'Authorization': 'Bearer $token'}),
+      );
+      final data = response.data;
+      if (data?['success'] != true) {
+        throw AuthFailure(
+          data?['message']?.toString() ?? 'Gagal mengirim notifikasi.',
+        );
+      }
+      _serverMessage = data?['message']?.toString();
+      return true;
+    } on AuthFailure catch (e) {
+      _error = e.message;
+      return false;
+    } catch (e) {
+      _error = _pesanEmailError(e, 'Gagal mengirim notifikasi.');
+      return false;
+    } finally {
+      _sendingNotification = false;
+      notifyListeners();
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchMyNotifications() async {
+    final token = _sessionToken;
+    if (token == null || token.isEmpty) {
+      throw Exception('Sesi berakhir. Silakan masuk kembali.');
+    }
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        ApiConfig.myNotifications,
+        options: Options(headers: {'Authorization': 'Bearer $token'}),
+      );
+      final data = response.data;
+      if (data?['success'] != true) {
+        throw Exception(
+          data?['message']?.toString() ?? 'Gagal memuat notifikasi.',
+        );
+      }
+      final rows = data?['data'] as List<dynamic>? ?? const [];
+      return rows.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+    } on DioException catch (e) {
+      throw Exception(_pesanEmailError(e, 'Gagal memuat notifikasi.'));
+    }
+  }
+
+  Future<void> _saveEmailSession(
+    String token,
+    Map<String, dynamic> user,
+  ) async {
+    _emailUser = user;
+    _sessionToken = token;
+    try {
+      await _secureStorage.write(key: _sessionTokenKey, value: token);
+    } catch (_) {
+      // Token sesi tetap dipertahankan di memori untuk sesi berjalan;
+      // kegagalan storage tidak boleh menggagalkan login Google.
+      debugPrint('AuthProvider: secure storage write gagal');
+    }
+    await _cacheEmailUser(user);
+  }
+
+  Future<void> _cacheEmailUser(Map<String, dynamic> user) async {
+    final prefs = await SharedPreferences.getInstance();
+    final id = user['id'];
+    if (id is int) {
+      await prefs.setInt(_emailUserIdKey, id);
+    }
+    await prefs.setString(_emailUserNameKey, user['nama']?.toString() ?? '');
+    await prefs.setString(_emailUserEmailKey, user['email']?.toString() ?? '');
+    await prefs.setString(
+      _emailUserRoleKey,
+      user['role']?.toString() ?? 'user',
+    );
+  }
+
+  Future<void> _clearEmailSession({bool notify = true}) async {
+    _emailUser = null;
+    _sessionToken = null;
+    try {
+      await _secureStorage.delete(key: _sessionTokenKey);
+    } catch (_) {
+      // Secure storage tidak tersedia pada platform uji; abaikan.
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_emailUserIdKey);
+      await prefs.remove(_emailUserNameKey);
+      await prefs.remove(_emailUserEmailKey);
+      await prefs.remove(_emailUserRoleKey);
+    } catch (_) {
+      // Abaikan bila preferences tidak tersedia.
+    }
+    if (notify) notifyListeners();
+  }
+
+  Future<void> _restoreEmailSession() async {
+    try {
+      final token = await _secureStorage.read(key: _sessionTokenKey);
+      if (token == null || token.isEmpty) return;
+      _sessionToken = token;
+
+      final prefs = await SharedPreferences.getInstance();
+      final cachedEmail = prefs.getString(_emailUserEmailKey);
+      if (cachedEmail != null && cachedEmail.isNotEmpty) {
+        _emailUser = {
+          'id': prefs.getInt(_emailUserIdKey),
+          'nama': prefs.getString(_emailUserNameKey) ?? '',
+          'email': cachedEmail,
+          'role': prefs.getString(_emailUserRoleKey) ?? 'user',
+        };
+        notifyListeners();
+      }
+
+      final response = await _dio.get<Map<String, dynamic>>(
+        ApiConfig.me,
+        options: Options(headers: {'Authorization': 'Bearer $token'}),
+      );
+      final data = response.data;
+      if (data?['success'] == true && data?['data'] is Map) {
+        final user = Map<String, dynamic>.from(data!['data'] as Map);
+        _emailUser = user;
+        await _cacheEmailUser(user);
+        notifyListeners();
+      }
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 401) {
+        await _clearEmailSession();
+      }
+    } catch (_) {
+      // Pemulihan sesi bersifat best-effort dan tidak boleh menggagalkan
+      // proses autentikasi Google/Firebase yang sudah berjalan.
     }
   }
 
@@ -143,6 +511,18 @@ class AuthProvider extends ChangeNotifier {
       }
       _serverMessage = data?['message']?.toString();
       debugPrint('AuthProvider: backend = $_serverMessage');
+
+      // Simpan sesi backend (termasuk role) agar endpoint admin dapat
+      // memverifikasi pengguna Google yang sama seperti login email.
+      final token = data?['session_token']?.toString() ?? '';
+      final userData = data?['data'];
+      if (token.isNotEmpty && userData is Map) {
+        try {
+          await _saveEmailSession(token, Map<String, dynamic>.from(userData));
+        } catch (_) {
+          // Login Google tetap berhasil walaupun penyimpanan sesi gagal.
+        }
+      }
     } on DioException catch (e) {
       final data = e.response?.data;
       if (data is Map && data['message'] != null) {
@@ -178,12 +558,33 @@ class AuthProvider extends ChangeNotifier {
   Future<void> signOut() async {
     _error = null;
     _serverMessage = null;
+
+    // Cabut sesi email/password di backend bila ada, lalu bersihkan lokal.
+    try {
+      final token = await _secureStorage.read(key: _sessionTokenKey);
+      if (token != null && token.isNotEmpty) {
+        try {
+          await _dio.post<Map<String, dynamic>>(
+            ApiConfig.logout,
+            data: const <String, dynamic>{},
+            options: Options(headers: {'Authorization': 'Bearer $token'}),
+          );
+        } catch (_) {
+          // Logout lokal tetap dilanjutkan walaupun server tak terjangkau.
+        }
+      }
+    } catch (_) {
+      // Abaikan bila secure storage tidak tersedia.
+    }
+    await _clearEmailSession(notify: false);
+
     try {
       await _googleSignIn.signOut();
     } catch (_) {
       // Abaikan bila belum ada sesi Google.
     }
     await _auth.signOut();
+    _user = null;
     notifyListeners();
   }
 

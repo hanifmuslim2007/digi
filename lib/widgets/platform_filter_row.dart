@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../config/app_theme.dart';
 
 class PlatformFilterRow extends StatelessWidget {
@@ -15,40 +16,52 @@ class PlatformFilterRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        for (var index = 0; index < platforms.length; index++) ...[
-          if (index > 0) const SizedBox(width: 8),
-          Expanded(
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () => onChanged(platforms[index]),
-                borderRadius: BorderRadius.circular(100),
-                child: Container(
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: platforms[index] == selected
-                        ? context.palette.accent
-                        : context.palette.surface,
-                    borderRadius: BorderRadius.circular(100),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    platforms[index],
-                    style: TextStyle(
+    final pal = context.palette;
+    return SizedBox(
+      height: 38,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (var index = 0; index < platforms.length; index++) ...[
+              if (index > 0) const SizedBox(width: 8),
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => onChanged(platforms[index]),
+                  borderRadius: BorderRadius.circular(999),
+                  child: Container(
+                    width: 82,
+                    height: 38,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
                       color: platforms[index] == selected
-                          ? context.palette.onAccent
-                          : context.palette.textMuted,
-                      fontSize: 12,
+                          ? pal.accent
+                          : pal.surface,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: platforms[index] == selected
+                            ? pal.accent
+                            : pal.border,
+                      ),
+                    ),
+                    child: Text(
+                      platforms[index],
+                      style: TextStyle(
+                        color: platforms[index] == selected
+                            ? pal.onAccent
+                            : pal.textMuted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ),
-        ],
-      ],
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

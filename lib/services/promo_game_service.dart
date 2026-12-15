@@ -5,8 +5,7 @@ import '../models/promo_game.dart';
 import '../models/sync_result.dart';
 
 class PromoGameService {
-  PromoGameService({Dio? dio})
-    : _dio = dio ?? Dio(_baseOptions);
+  PromoGameService({Dio? dio}) : _dio = dio ?? Dio(_baseOptions);
 
   static BaseOptions get _baseOptions => BaseOptions(
     baseUrl: ApiConfig.baseUrl,
@@ -17,7 +16,10 @@ class PromoGameService {
 
   final Dio _dio;
 
-  Future<List<PromoGame>> fetchPromos({String query = '', String platform = ''}) async {
+  Future<List<PromoGame>> fetchPromos({
+    String query = '',
+    String platform = '',
+  }) async {
     try {
       final response = await _dio.get(
         ApiConfig.read,
@@ -25,11 +27,15 @@ class PromoGameService {
       );
       final body = Map<String, dynamic>.from(response.data as Map);
       if (body['success'] != true) {
-        throw Exception(body['message']?.toString() ?? 'Gagal memuat data promo');
+        throw Exception(
+          body['message']?.toString() ?? 'Gagal memuat data promo',
+        );
       }
       final rows = (body['data'] as List<dynamic>? ?? []);
       return rows
-          .map((row) => PromoGame.fromJson(Map<String, dynamic>.from(row as Map)))
+          .map(
+            (row) => PromoGame.fromJson(Map<String, dynamic>.from(row as Map)),
+          )
           .toList();
     } on DioException catch (e) {
       throw Exception(_pesan(e));
@@ -38,10 +44,15 @@ class PromoGameService {
 
   Future<PromoGame?> fetchPromo(int id) async {
     try {
-      final response = await _dio.get(ApiConfig.read, queryParameters: {'id': id});
+      final response = await _dio.get(
+        ApiConfig.read,
+        queryParameters: {'id': id},
+      );
       final body = Map<String, dynamic>.from(response.data as Map);
       if (body['success'] != true) {
-        throw Exception(body['message']?.toString() ?? 'Gagal memuat detail promo');
+        throw Exception(
+          body['message']?.toString() ?? 'Gagal memuat detail promo',
+        );
       }
       final rows = (body['data'] as List<dynamic>? ?? []);
       if (rows.isEmpty) return null;
@@ -51,24 +62,28 @@ class PromoGameService {
     }
   }
 
-  Future<void> createPromo(PromoGame promo) async {
-    await _kirim(ApiConfig.create, promo.toJson());
+  Future<void> createPromo(PromoGame promo, {String? token}) async {
+    await _kirim(ApiConfig.create, promo.toJson(), token: token);
   }
 
-  Future<void> updatePromo(PromoGame promo) async {
-    await _kirim(ApiConfig.edit, promo.toJson());
+  Future<void> updatePromo(PromoGame promo, {String? token}) async {
+    await _kirim(ApiConfig.edit, promo.toJson(), token: token);
   }
 
-  Future<void> deletePromo(int id) async {
-    await _kirim(ApiConfig.delete, {'id_promo': id});
+  Future<void> deletePromo(int id, {String? token}) async {
+    await _kirim(ApiConfig.delete, {'id_promo': id}, token: token);
   }
 
   /// Menarik deal diskon dari CheapShark lalu menyimpannya ke database lokal.
-  Future<SyncResult> syncCheapShark({int jumlah = ApiConfig.cheapSharkJumlah}) async {
+  Future<SyncResult> syncCheapShark({
+    int jumlah = ApiConfig.cheapSharkJumlah,
+    String? token,
+  }) async {
     final body = await _kirim(
       ApiConfig.syncCheapShark,
       {'jumlah': jumlah},
       timeout: const Duration(seconds: 45),
+      token: token,
     );
     return SyncResult.fromJson(body);
   }
@@ -77,12 +92,17 @@ class PromoGameService {
     String url,
     Map<String, dynamic> data, {
     Duration? timeout,
+    String? token,
   }) async {
     try {
+      final hasToken = token != null && token.isNotEmpty;
       final response = await _dio.post(
         url,
         data: data,
-        options: Options(receiveTimeout: timeout),
+        options: Options(
+          receiveTimeout: timeout,
+          headers: hasToken ? {'Authorization': 'Bearer $token'} : null,
+        ),
       );
       final body = Map<String, dynamic>.from(response.data as Map);
       if (body['success'] != true) {

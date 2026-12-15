@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../providers/auth_provider.dart';
 import '../providers/realtime_promo_provider.dart';
 import '../widgets/promo_announcement_tile.dart';
 import '../widgets/realtime_status_banner.dart';
@@ -25,7 +26,9 @@ class _RealtimePromoPageState extends State<RealtimePromoPage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<RealtimePromoProvider>().connect();
+      final realtime = context.read<RealtimePromoProvider>();
+      realtime.setRole(context.read<AuthProvider>().role);
+      realtime.connect();
     });
   }
 
@@ -65,10 +68,10 @@ class _RealtimePromoPageState extends State<RealtimePromoPage> {
     if (!_formKey.currentState!.validate()) return;
 
     context.read<RealtimePromoProvider>().sendPromo(
-          gameTitle: _gameTitle.text.trim(),
-          discount: int.tryParse(_discount.text.trim()) ?? 0,
-          store: _store.text.trim(),
-        );
+      gameTitle: _gameTitle.text.trim(),
+      discount: int.tryParse(_discount.text.trim()) ?? 0,
+      store: _store.text.trim(),
+    );
 
     _gameTitle.clear();
     _discount.clear();
@@ -80,6 +83,42 @@ class _RealtimePromoPageState extends State<RealtimePromoPage> {
   Widget build(BuildContext context) {
     final pal = context.palette;
     final realtime = context.watch<RealtimePromoProvider>();
+    final isAdmin = context.watch<AuthProvider>().isAdmin;
+
+    if (!isAdmin) {
+      return Scaffold(
+        backgroundColor: pal.background,
+        appBar: AppBar(
+          backgroundColor: pal.background,
+          iconTheme: IconThemeData(color: pal.text),
+          title: Text(
+            'Flash Sale Realtime',
+            style: TextStyle(color: pal.text, fontSize: 18),
+          ),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.admin_panel_settings_outlined,
+                  color: pal.danger,
+                  size: 40,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Akses ditolak. Halaman ini khusus admin.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: pal.textMuted),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: pal.background,
@@ -129,8 +168,8 @@ class _RealtimePromoPageState extends State<RealtimePromoPage> {
                             decoration: _decor('Nama game'),
                             validator: (value) =>
                                 (value == null || value.trim().isEmpty)
-                                    ? 'Nama game wajib diisi'
-                                    : null,
+                                ? 'Nama game wajib diisi'
+                                : null,
                           ),
                           const SizedBox(height: 10),
                           Row(
@@ -142,8 +181,9 @@ class _RealtimePromoPageState extends State<RealtimePromoPage> {
                                   keyboardType: TextInputType.number,
                                   decoration: _decor('Diskon (%)'),
                                   validator: (value) {
-                                    final angka =
-                                        int.tryParse(value?.trim() ?? '');
+                                    final angka = int.tryParse(
+                                      value?.trim() ?? '',
+                                    );
                                     if (angka == null) return 'Angka';
                                     if (angka < 1 || angka > 100) {
                                       return '1–100';
@@ -162,8 +202,8 @@ class _RealtimePromoPageState extends State<RealtimePromoPage> {
                                   ),
                                   validator: (value) =>
                                       (value == null || value.trim().isEmpty)
-                                          ? 'Toko wajib diisi'
-                                          : null,
+                                      ? 'Toko wajib diisi'
+                                      : null,
                                 ),
                               ),
                             ],
@@ -180,8 +220,7 @@ class _RealtimePromoPageState extends State<RealtimePromoPage> {
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                               ),
-                              onPressed:
-                                  realtime.isConnected ? _kirim : null,
+                              onPressed: realtime.isConnected ? _kirim : null,
                               icon: const Icon(Icons.bolt, size: 18),
                               label: const Text(
                                 'Kirim Promo',
@@ -207,10 +246,7 @@ class _RealtimePromoPageState extends State<RealtimePromoPage> {
                       ),
                       Text(
                         '${realtime.announcements.length} promo',
-                        style: TextStyle(
-                          color: pal.textMuted,
-                          fontSize: 11,
-                        ),
+                        style: TextStyle(color: pal.textMuted, fontSize: 11),
                       ),
                     ],
                   ),
@@ -221,10 +257,7 @@ class _RealtimePromoPageState extends State<RealtimePromoPage> {
                       child: Center(
                         child: Text(
                           'Belum ada promo realtime.',
-                          style: TextStyle(
-                            color: pal.textMuted,
-                            fontSize: 12,
-                          ),
+                          style: TextStyle(color: pal.textMuted, fontSize: 12),
                         ),
                       ),
                     )

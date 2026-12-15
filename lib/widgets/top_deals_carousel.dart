@@ -69,7 +69,7 @@ class _TopDealsCarouselState extends State<TopDealsCarousel> {
     return Column(
       children: [
         SizedBox(
-          height: 248,
+          height: 205,
           child: PageView.builder(
             controller: _controller,
             itemCount: widget.promos.length,
@@ -80,7 +80,7 @@ class _TopDealsCarouselState extends State<TopDealsCarousel> {
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: GestureDetector(
                   onTap: () => widget.onTap(promo),
-                  child: TopDealCard(promo: promo),
+                  child: TopDealCard(promo: promo, isDealOfTheDay: index == 0),
                 ),
               );
             },

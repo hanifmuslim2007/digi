@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../config/app_theme.dart';
 
 class GameDetailHeader extends StatelessWidget {
@@ -66,8 +67,8 @@ class GameDetailHeader extends StatelessWidget {
                 ),
                 Text(
                   'GAME DETAILS',
-                  style: TextStyle(
-                    color: context.palette.text,
+                  style: const TextStyle(
+                    color: Colors.white,
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 2,

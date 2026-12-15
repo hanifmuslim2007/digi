@@ -10,11 +10,13 @@ class BottomActionBar extends StatelessWidget {
     required this.platform,
     required this.storeUrl,
     this.onWishlist,
+    this.isWishlisted = false,
   });
 
   final String platform;
   final String storeUrl;
   final VoidCallback? onWishlist;
+  final bool isWishlisted;
 
   Future<void> _bukaToko() async {
     final uri = Uri.tryParse(storeUrl);
@@ -23,7 +25,8 @@ class BottomActionBar extends StatelessWidget {
       return;
     }
     try {
-      final bisaDibuka = await canLaunchUrl(uri) ||
+      final bisaDibuka =
+          await canLaunchUrl(uri) ||
           await canLaunchUrl(uri.replace(scheme: 'https'));
       if (!bisaDibuka) {
         _gagal('Tidak dapat membuka toko $platform');
@@ -68,11 +71,30 @@ class BottomActionBar extends StatelessWidget {
                       borderRadius: BorderRadius.circular(14),
                     ),
                     alignment: Alignment.center,
-                    child: Text(
-                      'Add to Wishlist',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: context.palette.text, fontSize: 12),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          isWishlisted ? Icons.favorite : Icons.favorite_border,
+                          size: 16,
+                          color: isWishlisted
+                              ? context.palette.accent
+                              : context.palette.textMuted,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            isWishlisted ? 'In Wishlist' : 'Add to Wishlist',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: context.palette.text,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
