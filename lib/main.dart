@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
@@ -8,15 +11,25 @@ import 'config/app_theme.dart';
 import 'firebase_options.dart';
 import 'pages/splash_page.dart';
 import 'providers/auth_provider.dart';
+import 'providers/fcm_provider.dart';
 import 'providers/promo_game_provider.dart';
 import 'providers/realtime_promo_provider.dart';
 import 'providers/theme_mode_provider.dart';
 import 'providers/wishlist_provider.dart';
+import 'services/fcm_service.dart';
 import 'services/notification_service.dart';
+
+/// Handler pesan FCM saat aplikasi di background/terminated.
+/// Wajib berupa top-level function agar dapat dipanggil isolate baru.
+@pragma('vm:entry-point')
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await FcmService.handleBackgroundMessage(message);
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  FcmService.registerBackgroundHandler(_firebaseMessagingBackgroundHandler);
   await initializeDateFormatting('id_ID');
   await NotificationService().init();
   await NotificationService().requestNotificationPermission();
@@ -43,9 +56,10 @@ class DigiApp extends StatelessWidget {
         ),
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => RealtimePromoProvider()),
+        ChangeNotifierProvider(create: (_) => FcmProvider()),
         ChangeNotifierProvider(create: (_) => WishlistProvider()),
       ],
-      child: const _RealtimeRoleSync(child: RootApp()),
+      child: const _FcmSync(child: _RealtimeRoleSync(child: RootApp())),
     );
   }
 }
@@ -103,6 +117,43 @@ class _RealtimeRoleSyncState extends State<_RealtimeRoleSync> {
   @override
   void dispose() {
     _auth?.removeListener(_syncRole);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// Menghubungkan FCM dengan provider autentikasi dan realtime DiGi.
+/// Token hanya didaftarkan setelah sesi login tersedia, sedangkan pesan
+/// FCM diteruskan ke jalur notifikasi yang sama dengan Socket.IO.
+class _FcmSync extends StatefulWidget {
+  const _FcmSync({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_FcmSync> createState() => _FcmSyncState();
+}
+
+class _FcmSyncState extends State<_FcmSync> {
+  FcmProvider? _fcm;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _fcm = context.read<FcmProvider>();
+      _fcm!.bindRealtimeProvider(context.read<RealtimePromoProvider>());
+      _fcm!.attach(context.read<AuthProvider>());
+      unawaited(_fcm!.initialize());
+    });
+  }
+
+  @override
+  void dispose() {
+    _fcm?.detach();
     super.dispose();
   }
 

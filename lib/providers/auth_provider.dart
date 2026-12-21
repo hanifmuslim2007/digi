@@ -45,6 +45,10 @@ class AuthProvider extends ChangeNotifier {
   final GoogleSignIn _googleSignIn;
   final Dio _dio;
 
+  /// Kait opsional yang dijalankan sebelum sesi backend dicabut pada logout.
+  /// Dipakai FcmProvider untuk mencabut token FCM selagi sesi masih berlaku.
+  Future<void> Function()? beforeSignOut;
+
   StreamSubscription<User?>? _authSubscription;
   User? _user;
   bool _ready = false;
@@ -369,6 +373,55 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  /// Daftarkan token FCM perangkat ini pada akun backend yang sedang login.
+  /// [sessionToken] boleh diteruskan eksplisit ketika sesi di provider induk
+  /// sudah dibersihkan (mis. alur logout), selain itu sesi aktif yang dipakai.
+  Future<bool> registerFcmToken(String fcmToken, {String? sessionToken}) {
+    return _sendFcmTokenToServer(
+      fcmToken,
+      action: 'register',
+      sessionToken: sessionToken,
+    );
+  }
+
+  /// Cabut token FCM perangkat ini dari akun yang sedang/baru saja login.
+  Future<bool> unregisterFcmToken(String fcmToken, {String? sessionToken}) {
+    return _sendFcmTokenToServer(
+      fcmToken,
+      action: 'unregister',
+      sessionToken: sessionToken,
+    );
+  }
+
+  Future<bool> _sendFcmTokenToServer(
+    String fcmToken, {
+    required String action,
+    String? sessionToken,
+  }) async {
+    final token = (sessionToken ?? _sessionToken)?.trim();
+    if (token == null || token.isEmpty || fcmToken.trim().isEmpty) {
+      return false;
+    }
+
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        ApiConfig.registerFcmToken,
+        data: <String, dynamic>{
+          'fcm_token': fcmToken.trim(),
+          'platform': 'android',
+          'action': action,
+        },
+        options: Options(headers: {'Authorization': 'Bearer $token'}),
+      );
+      return response.data?['success'] == true;
+    } catch (e) {
+      // Registrasi push bersifat best-effort dan tidak boleh menggagalkan
+      // proses login/logout yang berjalan.
+      debugPrint('AuthProvider: sinkronisasi token FCM gagal: $e');
+      return false;
+    }
+  }
+
   Future<void> _saveEmailSession(
     String token,
     Map<String, dynamic> user,
@@ -558,6 +611,14 @@ class AuthProvider extends ChangeNotifier {
   Future<void> signOut() async {
     _error = null;
     _serverMessage = null;
+
+    // Cabut token FCM lebih dulu selagi sesi backend masih berlaku;
+    // setelah logout.php mencabut sesi, endpoint FCM akan menolak panggilan.
+    try {
+      await beforeSignOut?.call();
+    } catch (_) {
+      // Logout lokal tetap dilanjutkan walaupun pembersihan FCM gagal.
+    }
 
     // Cabut sesi email/password di backend bila ada, lalu bersihkan lokal.
     try {

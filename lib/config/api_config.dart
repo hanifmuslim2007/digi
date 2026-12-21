@@ -1,5 +1,5 @@
 class ApiConfig {
-  static const String host = '192.168.1.5';
+  static const String host = '192.168.1.6';
   static const String baseUrl = 'http://$host/api_digi';
 
   /// Server Socket.IO (Node.js) untuk fitur realtime.
@@ -22,6 +22,9 @@ class ApiConfig {
   static const String createNotification =
       '$baseUrl/admin_create_notification.php';
   static const String myNotifications = '$baseUrl/my_notifications.php';
+
+  /// Registrasi/pencabutan token FCM perangkat milik sesi yang login.
+  static const String registerFcmToken = '$baseUrl/register_fcm_token.php';
 
   /// Jumlah deal CheapShark yang diambil setiap kali sinkron.
   static const int cheapSharkJumlah = 100;

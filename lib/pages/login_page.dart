@@ -65,7 +65,7 @@ class _LoginPageState extends State<LoginPage> {
     return null;
   }
 
-  String? _validasiEmail(String? value) {
+  static String? _validasiEmail(String? value) {
     final email = value?.trim() ?? '';
     if (email.isEmpty) return 'Email wajib diisi';
     if (!_emailPattern.hasMatch(email)) return 'Format email tidak valid';
@@ -142,105 +142,24 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _bukaResetPassword() async {
-    final controller = TextEditingController(text: _loginEmail.text.trim());
-    String? errorText;
+    final email = await showDialog<String>(
+      context: context,
+      builder: (_) =>
+          _ResetPasswordDialog(initialEmail: _loginEmail.text.trim()),
+    );
 
-    try {
-      final email = await showDialog<String>(
-        context: context,
-        builder: (dialogContext) {
-          final pal = context.palette;
-          return StatefulBuilder(
-            builder: (context, setDialogState) {
-              return AlertDialog(
-                backgroundColor: pal.surface,
-                title: Text(
-                  'Lupa password?',
-                  style: TextStyle(
-                    color: pal.text,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'Masukkan email akun DiGi kamu untuk meminta tautan '
-                      'reset password.',
-                      style: TextStyle(color: pal.textMuted, height: 1.5),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: controller,
-                      autofocus: true,
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.done,
-                      autofillHints: const [AutofillHints.email],
-                      decoration: _decorasi(
-                        label: 'Email',
-                        hint: 'nama@email.com',
-                        icon: Icons.mail_outline,
-                      ).copyWith(errorText: errorText),
-                      onChanged: (_) {
-                        if (errorText != null) {
-                          setDialogState(() => errorText = null);
-                        }
-                      },
-                      onSubmitted: (_) {
-                        final value = controller.text.trim();
-                        final error = _validasiEmail(value);
-                        setDialogState(() => errorText = error);
-                        if (error == null) {
-                          Navigator.of(dialogContext).pop(value);
-                        }
-                      },
-                    ),
-                  ],
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(dialogContext).pop(),
-                    style: TextButton.styleFrom(foregroundColor: pal.textMuted),
-                    child: const Text('Batal'),
-                  ),
-                  FilledButton(
-                    onPressed: () {
-                      final value = controller.text.trim();
-                      final error = _validasiEmail(value);
-                      setDialogState(() => errorText = error);
-                      if (error == null) {
-                        Navigator.of(dialogContext).pop(value);
-                      }
-                    },
-                    style: FilledButton.styleFrom(
-                      backgroundColor: pal.accent,
-                      foregroundColor: pal.onAccent,
-                    ),
-                    child: const Text('Kirim tautan'),
-                  ),
-                ],
-              );
-            },
-          );
-        },
-      );
+    if (email == null || !mounted) return;
 
-      if (email == null || !mounted) return;
-
-      final auth = context.read<AuthProvider>();
-      final berhasil = await auth.sendPasswordReset(email);
-      if (!mounted) return;
-      _tampilkanPesan(
-        berhasil
-            ? (auth.serverMessage ??
-                  'Jika email terdaftar, tautan reset password telah '
-                      'dikirim ke email kamu.')
-            : (auth.error ?? 'Reset password gagal. Silakan coba lagi.'),
-      );
-    } finally {
-      controller.dispose();
-    }
+    final auth = context.read<AuthProvider>();
+    final berhasil = await auth.sendPasswordReset(email);
+    if (!mounted) return;
+    _tampilkanPesan(
+      berhasil
+          ? (auth.serverMessage ??
+                'Jika email terdaftar, tautan reset password telah '
+                    'dikirim ke email kamu.')
+          : (auth.error ?? 'Reset password gagal. Silakan coba lagi.'),
+    );
   }
 
   Future<void> _masukDenganGoogle() async {
@@ -256,7 +175,8 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  InputDecoration _decorasi({
+  static InputDecoration _decorasi(
+    BuildContext context, {
     required String label,
     required String hint,
     required IconData icon,
@@ -314,6 +234,7 @@ class _LoginPageState extends State<LoginPage> {
       autofillHints: autofillHints,
       autovalidateMode: AutovalidateMode.onUserInteraction,
       decoration: _decorasi(
+        context,
         label: label,
         hint: hint,
         helperText: helperText,
@@ -525,6 +446,7 @@ class _LoginPageState extends State<LoginPage> {
             autofillHints: const [AutofillHints.email],
             autovalidateMode: AutovalidateMode.onUserInteraction,
             decoration: _decorasi(
+              context,
               label: 'Email',
               hint: 'nama@email.com',
               icon: Icons.mail_outline,
@@ -594,6 +516,7 @@ class _LoginPageState extends State<LoginPage> {
             autofillHints: const [AutofillHints.name],
             autovalidateMode: AutovalidateMode.onUserInteraction,
             decoration: _decorasi(
+              context,
               label: 'Nama lengkap',
               hint: 'Nama kamu',
               icon: Icons.person_outline,
@@ -608,6 +531,7 @@ class _LoginPageState extends State<LoginPage> {
             autofillHints: const [AutofillHints.email],
             autovalidateMode: AutovalidateMode.onUserInteraction,
             decoration: _decorasi(
+              context,
               label: 'Email',
               hint: 'nama@email.com',
               icon: Icons.mail_outline,
@@ -833,6 +757,100 @@ class _LoginPageState extends State<LoginPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ResetPasswordDialog extends StatefulWidget {
+  const _ResetPasswordDialog({required this.initialEmail});
+
+  final String initialEmail;
+
+  @override
+  State<_ResetPasswordDialog> createState() => _ResetPasswordDialogState();
+}
+
+class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
+  late final TextEditingController _controller;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialEmail);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final value = _controller.text.trim();
+    final error = _LoginPageState._validasiEmail(value);
+    if (error != null) {
+      setState(() => _errorText = error);
+      return;
+    }
+    Navigator.of(context).pop(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.palette;
+    return AlertDialog(
+      backgroundColor: pal.surface,
+      title: Text(
+        'Lupa password?',
+        style: TextStyle(color: pal.text, fontWeight: FontWeight.w800),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Masukkan email akun DiGi kamu untuk meminta tautan '
+            'reset password.',
+            style: TextStyle(color: pal.textMuted, height: 1.5),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.done,
+            autofillHints: const [AutofillHints.email],
+            decoration: _LoginPageState._decorasi(
+              context,
+              label: 'Email',
+              hint: 'nama@email.com',
+              icon: Icons.mail_outline,
+            ).copyWith(errorText: _errorText),
+            onChanged: (_) {
+              if (_errorText != null) {
+                setState(() => _errorText = null);
+              }
+            },
+            onSubmitted: (_) => _submit(),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          style: TextButton.styleFrom(foregroundColor: pal.textMuted),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          style: FilledButton.styleFrom(
+            backgroundColor: pal.accent,
+            foregroundColor: pal.onAccent,
+          ),
+          child: const Text('Kirim tautan'),
+        ),
+      ],
     );
   }
 }
