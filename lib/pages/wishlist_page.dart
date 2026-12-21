@@ -6,7 +6,10 @@ import '../models/promo_game.dart';
 import '../providers/auth_provider.dart';
 import '../providers/promo_game_provider.dart';
 import '../providers/wishlist_provider.dart';
+import '../widgets/discover_bottom_nav.dart';
+import 'alerts_page.dart';
 import 'game_detail_page.dart';
+import 'profile_page.dart';
 
 enum _WishlistFilter { semua, diskonTersedia, hargaTurun, belumDiskon }
 
@@ -466,10 +469,17 @@ class _WishlistPageState extends State<WishlistPage> {
     final visible = resolved.where(_cocokFilter).toList()..sort(_bandingkan);
 
     return Scaffold(
+      extendBody: true,
       backgroundColor: pal.background,
       body: SafeArea(
+        bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            8,
+            20,
+            DiscoverBottomNav.contentBottomPadding(context),
+          ),
           children: [
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -603,6 +613,22 @@ class _WishlistPageState extends State<WishlistPage> {
               for (final item in visible) _gameTile(context, item),
           ],
         ),
+      ),
+      bottomNavigationBar: DiscoverBottomNav(
+        selectedIndex: 1,
+        onHome: () => Navigator.pop(context),
+        onAlerts: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const AlertsPage()),
+          );
+        },
+        onProfile: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const ProfilePage()),
+          );
+        },
       ),
     );
   }

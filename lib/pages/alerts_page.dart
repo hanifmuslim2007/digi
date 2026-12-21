@@ -487,8 +487,10 @@ class _AlertsPageState extends State<AlertsPage> {
     }
 
     return Scaffold(
+      extendBody: true,
       backgroundColor: pal.background,
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
             Padding(
@@ -545,7 +547,12 @@ class _AlertsPageState extends State<AlertsPage> {
                     backgroundColor: pal.surface,
                     onRefresh: () async => _muat(),
                     child: ListView(
-                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+                      padding: EdgeInsets.fromLTRB(
+                        20,
+                        14,
+                        20,
+                        DiscoverBottomNav.contentBottomPadding(context),
+                      ),
                       children: [
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,

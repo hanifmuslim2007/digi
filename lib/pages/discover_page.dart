@@ -136,6 +136,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
     }
 
     return Scaffold(
+      extendBody: true,
       backgroundColor: context.palette.background,
       floatingActionButton: !isAdmin
           ? null
@@ -165,7 +166,12 @@ class _DiscoverPageState extends State<DiscoverPage> {
               children: [
                 DiscoverHeader(),
                 Padding(
-                  padding: EdgeInsets.fromLTRB(20, 8, 20, 96),
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    8,
+                    20,
+                    DiscoverBottomNav.contentBottomPadding(context),
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
