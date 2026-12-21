@@ -4,8 +4,11 @@ import 'package:provider/provider.dart';
 import '../config/app_theme.dart';
 import '../providers/auth_provider.dart';
 import '../providers/theme_mode_provider.dart';
+import '../widgets/discover_bottom_nav.dart';
 import 'admin_panel_page.dart';
+import 'alerts_page.dart';
 import 'login_page.dart';
+import 'wishlist_page.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -35,6 +38,7 @@ class ProfilePage extends StatelessWidget {
         : nama.trim().substring(0, 1).toUpperCase();
 
     return Scaffold(
+      extendBody: true,
       backgroundColor: pal.background,
       appBar: AppBar(
         backgroundColor: pal.background,
@@ -42,8 +46,14 @@ class ProfilePage extends StatelessWidget {
         title: Text('Profile', style: TextStyle(color: pal.text, fontSize: 18)),
       ),
       body: SafeArea(
+        bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+          padding: EdgeInsets.fromLTRB(
+            24,
+            16,
+            24,
+            DiscoverBottomNav.contentBottomPadding(context),
+          ),
           children: [
             Center(
               child: CircleAvatar(
@@ -151,6 +161,22 @@ class ProfilePage extends StatelessWidget {
             ),
           ],
         ),
+      ),
+      bottomNavigationBar: DiscoverBottomNav(
+        selectedIndex: 3,
+        onHome: () => Navigator.pop(context),
+        onWishlist: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const WishlistPage()),
+          );
+        },
+        onAlerts: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const AlertsPage()),
+          );
+        },
       ),
     );
   }
