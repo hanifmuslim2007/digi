@@ -12,8 +12,14 @@ enum _AuthTab { masuk, daftar }
 /// Tab Masuk dan Daftar berbagi satu halaman. Login/registrasi/reset
 /// email diteruskan ke [AuthProvider], sedangkan Google tetap memakai
 /// [AuthProvider.signInWithGoogle] yang sudah ada.
+///
+/// [initialRegister] membuka halaman langsung pada tab Daftar;
+/// dipakai tombol Get Started di onboarding. Default `false`
+/// (tab Masuk) mempertahankan perilaku semua pemanggilan lama.
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  const LoginPage({super.key, this.initialRegister = false});
+
+  final bool initialRegister;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -40,6 +46,12 @@ class _LoginPageState extends State<LoginPage> {
   String? _termsError;
 
   static final RegExp _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
+
+  @override
+  void initState() {
+    super.initState();
+    _tab = widget.initialRegister ? _AuthTab.daftar : _AuthTab.masuk;
+  }
 
   @override
   void dispose() {
