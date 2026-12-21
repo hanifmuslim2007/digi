@@ -37,11 +37,22 @@ class AuthProvider extends ChangeNotifier {
   String? _sessionToken;
   bool _sendingNotification = false;
   AuthProvider({FirebaseAuth? auth, GoogleSignIn? googleSignIn, Dio? dio})
-    : _auth = auth ?? FirebaseAuth.instance,
+    : _auth = auth ?? _availableFirebaseAuth(),
       _googleSignIn = googleSignIn ?? GoogleSignIn.instance,
       _dio = dio ?? Dio();
 
-  final FirebaseAuth _auth;
+  final FirebaseAuth? _auth;
+
+  static FirebaseAuth? _availableFirebaseAuth() {
+    try {
+      return FirebaseAuth.instance;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  FirebaseAuth? get _firebaseAuth => _auth ?? _availableFirebaseAuth();
+
   final GoogleSignIn _googleSignIn;
   final Dio _dio;
 
@@ -103,7 +114,7 @@ class AuthProvider extends ChangeNotifier {
   Future<void> initialize() async {
     // Firebase menyimpan sesi secara lokal, jadi statusnya bisa dibaca
     // sinkron. Splash tidak boleh menunggu plugin Google yang bisa lambat.
-    _user = _auth.currentUser;
+    _user = _firebaseAuth?.currentUser;
     _ready = true;
     notifyListeners();
     debugPrint('AuthProvider: currentUser = ${_user?.email ?? "null"}');
@@ -111,11 +122,14 @@ class AuthProvider extends ChangeNotifier {
     // Pulihkan sesi email/password (jika ada) dari secure storage.
     unawaited(_restoreEmailSession());
 
-    _authSubscription ??= _auth.authStateChanges().listen((user) {
-      _user = user;
-      _ready = true;
-      notifyListeners();
-    });
+    final firebaseAuth = _firebaseAuth;
+    if (firebaseAuth != null) {
+      _authSubscription ??= firebaseAuth.authStateChanges().listen((user) {
+        _user = user;
+        _ready = true;
+        notifyListeners();
+      });
+    }
 
     try {
       await _googleSignIn.initialize().timeout(const Duration(seconds: 4));
@@ -528,8 +542,12 @@ class AuthProvider extends ChangeNotifier {
       }
 
       final credential = GoogleAuthProvider.credential(idToken: idToken);
-      await _auth.signInWithCredential(credential);
-      debugPrint('AuthProvider: Firebase = ${_auth.currentUser?.email}');
+      final firebaseAuth = _firebaseAuth;
+      if (firebaseAuth == null) {
+        throw const AuthFailure('Firebase belum diinisialisasi');
+      }
+      await firebaseAuth.signInWithCredential(credential);
+      debugPrint('AuthProvider: Firebase = ${firebaseAuth.currentUser?.email}');
 
       await _kirimKeBackend(idToken);
       debugPrint('AuthProvider: login berhasil');
@@ -591,7 +609,7 @@ class AuthProvider extends ChangeNotifier {
   /// Kalau backend gagal, sesi Firebase tidak boleh dibiarkan masuk ke aplikasi.
   Future<void> _batalkanLogin() async {
     try {
-      await _auth.signOut();
+      await _firebaseAuth?.signOut();
       await _googleSignIn.signOut();
     } catch (_) {
       // Sudah logout atau plugin belum siap; tidak perlu ditampilkan.
@@ -644,7 +662,7 @@ class AuthProvider extends ChangeNotifier {
     } catch (_) {
       // Abaikan bila belum ada sesi Google.
     }
-    await _auth.signOut();
+    await _firebaseAuth?.signOut();
     _user = null;
     notifyListeners();
   }
