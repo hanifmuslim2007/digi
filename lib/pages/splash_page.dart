@@ -11,14 +11,6 @@ import '../widgets/diskon_game_logo.dart';
 import 'discover_page.dart';
 import 'onboarding_page.dart';
 
-/// Splash Screen Diskon Game — halaman loading pertama saat aplikasi
-/// dibuka.
-///
-/// Logo + nama aplikasi tampil di tengah di atas mesh gradasi ungu pekat
-/// ke lavender terang dengan loading indicator putih kontras di bawahnya.
-/// Setelah inisialisasi autentikasi selesai, pengguna yang sesinya masih
-/// valid langsung diarahkan ke halaman utama; pengguna lain diarahkan
-/// ke Onboarding Screen.
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
 
@@ -28,8 +20,6 @@ class SplashPage extends StatefulWidget {
 
 class _SplashPageState extends State<SplashPage>
     with SingleTickerProviderStateMixin {
-  /// Durasi minimum splash tampil — cukup untuk animasi masuk,
-  /// tidak membuat pengguna menunggu lama.
   static const _durasiMinimum = Duration(milliseconds: 1350);
 
   late final AnimationController _animasi = AnimationController(
