@@ -5,26 +5,32 @@ class ApiConfig {
   /// Server Socket.IO (Node.js) untuk fitur realtime.
   static const String socketUrl = 'http://$host:3000';
 
-  static const String read = '$baseUrl/read.php';
-  static const String create = '$baseUrl/create.php';
-  static const String edit = '$baseUrl/edit.php';
-  static const String delete = '$baseUrl/delete.php';
-  static const String syncCheapShark = '$baseUrl/sync_cheapshark.php';
-  static const String login = '$baseUrl/login.php';
-  static const String register = '$baseUrl/register.php';
-  static const String loginEmail = '$baseUrl/login_email.php';
-  static const String forgotPassword = '$baseUrl/forgot_password.php';
-  static const String resetPassword = '$baseUrl/reset_password.php';
-  static const String verifyEmail = '$baseUrl/verify_email.php';
-  static const String resendVerification = '$baseUrl/resend_verification.php';
-  static const String me = '$baseUrl/me.php';
-  static const String logout = '$baseUrl/logout.php';
+  static const String read = '$baseUrl/endpoints/promo/read.php';
+  static const String create = '$baseUrl/endpoints/promo/create.php';
+  static const String edit = '$baseUrl/endpoints/promo/edit.php';
+  static const String delete = '$baseUrl/endpoints/promo/delete.php';
+  static const String syncCheapShark =
+      '$baseUrl/endpoints/promo/sync_cheapshark.php';
+  static const String login = '$baseUrl/endpoints/auth/login.php';
+  static const String register = '$baseUrl/endpoints/auth/register.php';
+  static const String loginEmail = '$baseUrl/endpoints/auth/login_email.php';
+  static const String forgotPassword =
+      '$baseUrl/endpoints/auth/forgot_password.php';
+  static const String resetPassword =
+      '$baseUrl/endpoints/auth/reset_password.php';
+  static const String verifyEmail = '$baseUrl/endpoints/auth/verify_email.php';
+  static const String resendVerification =
+      '$baseUrl/endpoints/auth/resend_verification.php';
+  static const String me = '$baseUrl/endpoints/auth/me.php';
+  static const String logout = '$baseUrl/endpoints/auth/logout.php';
   static const String createNotification =
-      '$baseUrl/admin_create_notification.php';
-  static const String myNotifications = '$baseUrl/my_notifications.php';
+      '$baseUrl/endpoints/notifications/admin_create_notification.php';
+  static const String myNotifications =
+      '$baseUrl/endpoints/notifications/my_notifications.php';
 
   /// Registrasi/pencabutan token FCM perangkat milik sesi yang login.
-  static const String registerFcmToken = '$baseUrl/register_fcm_token.php';
+  static const String registerFcmToken =
+      '$baseUrl/endpoints/notifications/register_fcm_token.php';
 
   /// Jumlah deal CheapShark yang diambil setiap kali sinkron.
   static const int cheapSharkJumlah = 100;
