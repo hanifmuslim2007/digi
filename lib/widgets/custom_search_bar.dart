@@ -3,9 +3,19 @@ import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
 
 class CustomSearchBar extends StatelessWidget {
-  const CustomSearchBar({super.key, this.onChanged});
+  const CustomSearchBar({
+    super.key,
+    this.onChanged,
+    this.controller,
+    this.focusNode,
+  });
 
   final ValueChanged<String>? onChanged;
+
+  /// Controller opsional agar halaman pemanggil dapat mengosongkan teks
+  /// pencarian secara programatis (misalnya tombol atur ulang filter).
+  final TextEditingController? controller;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -27,6 +37,8 @@ class CustomSearchBar extends StatelessWidget {
           Expanded(
             child: TextField(
               key: const Key('game-search-field'),
+              controller: controller,
+              focusNode: focusNode,
               onChanged: onChanged,
               style: TextStyle(color: pal.text, fontSize: 14),
               cursorColor: pal.accent,

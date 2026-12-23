@@ -6,7 +6,7 @@ import '../providers/auth_provider.dart';
 import '../providers/theme_mode_provider.dart';
 import '../widgets/discover_bottom_nav.dart';
 import 'admin_panel_page.dart';
-import 'alerts_page.dart';
+import 'explore_page.dart';
 import 'login_page.dart';
 import 'wishlist_page.dart';
 
@@ -171,10 +171,10 @@ class ProfilePage extends StatelessWidget {
             MaterialPageRoute<void>(builder: (_) => const WishlistPage()),
           );
         },
-        onAlerts: () {
+        onExplore: () {
           Navigator.push(
             context,
-            MaterialPageRoute<void>(builder: (_) => const AlertsPage()),
+            MaterialPageRoute<void>(builder: (_) => const ExplorePage()),
           );
         },
       ),

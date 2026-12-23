@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../config/brand_colors.dart';
 
-/// Logo Diskon Game: ikon gamepad dengan lencana persen di pojok
-/// (gaming + diskon) di sebelah kiri, wordmark di sebelah kanannya.
+/// Logo Digi: simbol huruf D dengan persen terintegrasi di tengahnya,
+/// di sebelah kiri, wordmark "Digi" di sebelah kanannya.
 ///
-/// Dipakai bersama oleh Splash Screen ([onDark] `false`, di atas
-/// background terang) dan header Onboarding Screen ([onDark] `true`,
-/// di atas gradasi ungu gelap) supaya identitasnya selalu sama.
+/// Dipakai bersama oleh Splash Screen dan header Onboarding Screen supaya
+/// identitasnya selalu sama. Asetnya adalah export logo terbaru dari
+/// desain (assets/brand), bukan gambar yang digambar ulang di kode.
 class DiskonGameLogo extends StatelessWidget {
   const DiskonGameLogo({
     super.key,
@@ -15,12 +15,16 @@ class DiskonGameLogo extends StatelessWidget {
     this.fontSize = 30,
     this.onDark = false,
     this.showWordmark = true,
+    this.wordmarkColor,
+    this.markColor,
+    this.darkMarkBorderColor,
+    this.elevateDarkMark = false,
   });
 
   /// Ukuran kotak ikon logo.
   final double markSize;
 
-  /// Ukuran teks "Diskon Game".
+  /// Ukuran teks "Digi".
   final double fontSize;
 
   /// `true` bila logo diletakkan di atas background gelap.
@@ -29,40 +33,47 @@ class DiskonGameLogo extends StatelessWidget {
   /// Set `false` untuk hanya menampilkan ikonnya saja.
   final bool showWordmark;
 
+  /// Override warna wordmark saat diletakkan di atas ungu medium/gelap.
+  final Color? wordmarkColor;
+
+  /// Override warna tint mark transparan saat `onDark` `false`.
+  final Color? markColor;
+
+  /// Rim opsional untuk menjaga kontras batas ubin ikon saat `onDark` aktif.
+  final Color? darkMarkBorderColor;
+
+  /// Elevation lembut untuk memisahkan ubin ikon dari background gradasi.
+  final bool elevateDarkMark;
+
   @override
   Widget build(BuildContext context) {
-    final Color textColor = onDark
-        ? DiskonGameColors.white
-        : DiskonGameColors.deepMidnight;
-    final Color accentColor = onDark
-        ? DiskonGameColors.lightLavender
-        : DiskonGameColors.primaryPurple;
+    final Color textColor =
+        wordmarkColor ??
+        (onDark
+            ? DiskonGameColors.paleLavender
+            : DiskonGameColors.deepMidnight);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         ExcludeSemantics(
-          child: DiskonGameMark(size: markSize, onDark: onDark),
+          child: DiskonGameMark(
+            size: markSize,
+            onDark: onDark,
+            markColor: markColor,
+            darkBorderColor: darkMarkBorderColor,
+            elevateDark: elevateDarkMark,
+          ),
         ),
         if (showWordmark) ...[
           SizedBox(width: markSize * 0.24),
           Flexible(
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: 'Diskon ',
-                    style: TextStyle(color: textColor),
-                  ),
-                  TextSpan(
-                    text: 'Game',
-                    style: TextStyle(color: accentColor),
-                  ),
-                ],
-              ),
+            child: Text(
+              'Digi',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
+                color: textColor,
                 fontSize: fontSize,
                 fontWeight: FontWeight.w900,
                 letterSpacing: -0.6,
@@ -76,93 +87,84 @@ class DiskonGameLogo extends StatelessWidget {
   }
 }
 
-/// Ikon logo Diskon Game tanpa wordmark: kotak gradasi ungu berisi
-/// gamepad, dengan lencana `%` melingkar di pojok kanan atas.
+/// Simbol logo Digi tanpa wordmark.
+///
+/// Di atas background gelap ([onDark] `true`) tampil sebagai ubin app
+/// icon agar tetap terbaca di atas gradasi ungu. Di atas background
+/// terang tampil sebagai mark transparan apa adanya.
 class DiskonGameMark extends StatelessWidget {
-  const DiskonGameMark({super.key, required this.size, this.onDark = false});
+  const DiskonGameMark({
+    super.key,
+    required this.size,
+    this.onDark = false,
+    this.markColor,
+    this.darkBorderColor,
+    this.elevateDark = false,
+  });
 
   final double size;
   final bool onDark;
+  final Color? markColor;
+  final Color? darkBorderColor;
+  final bool elevateDark;
 
   @override
   Widget build(BuildContext context) {
-    final Color iconColor = onDark
-        ? DiskonGameColors.primaryPurple
-        : DiskonGameColors.white;
-    final Color badgeColor = onDark
-        ? DiskonGameColors.primaryPurple
-        : DiskonGameColors.white;
-    final Color badgeTextColor = onDark
-        ? DiskonGameColors.white
-        : DiskonGameColors.primaryPurple;
-
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: onDark
-              ? [DiskonGameColors.white, DiskonGameColors.paleLavender]
-              : [DiskonGameColors.primaryPurple, DiskonGameColors.softPurple],
+    if (onDark) {
+      final radius = BorderRadius.circular(size * 0.25);
+      final needsRim = darkBorderColor != null || elevateDark;
+      final tile = ClipRRect(
+        borderRadius: radius,
+        child: Transform.scale(
+          // Sedikit zoom saat ada rim agar tepi ungu bawaan PNG tidak
+          // membentuk bingkai ganda atau celah sudut terhadap border luar.
+          scale: needsRim ? 1.045 : 1.0,
+          child: Image.asset(
+            'assets/brand/digi_app_icon_1024.png',
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            excludeFromSemantics: true,
+          ),
         ),
-        borderRadius: BorderRadius.circular(size * 0.30),
-        boxShadow: [
-          BoxShadow(
-            color: DiskonGameColors.primaryPurple.withValues(alpha: 0.28),
-            blurRadius: size * 0.35,
-            offset: Offset(0, size * 0.12),
-          ),
-        ],
-      ),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Center(
-            child: Icon(
-              Icons.sports_esports_rounded,
-              size: size * 0.54,
-              color: iconColor,
-            ),
-          ),
-          Positioned(
-            top: -size * 0.13,
-            right: -size * 0.13,
-            child: Container(
-              width: size * 0.42,
-              height: size * 0.42,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: badgeColor,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: DiskonGameColors.lightLavender,
-                  width: size * 0.035,
-                ),
-                boxShadow: [
+      );
+      if (!needsRim) {
+        return tile;
+      }
+      return Container(
+        decoration: BoxDecoration(
+          color: DiskonGameColors.deepMidnight,
+          borderRadius: radius,
+          border: darkBorderColor != null
+              ? Border.all(
+                  color: darkBorderColor!,
+                  width: 1.4,
+                  strokeAlign: BorderSide.strokeAlignOutside,
+                )
+              : null,
+          boxShadow: elevateDark
+              ? [
                   BoxShadow(
                     color: DiskonGameColors.deepMidnight.withValues(
-                      alpha: 0.16,
+                      alpha: 0.30,
                     ),
-                    blurRadius: size * 0.14,
-                    offset: Offset(0, size * 0.04),
+                    blurRadius: 18,
+                    offset: const Offset(0, 8),
                   ),
-                ],
-              ),
-              child: Text(
-                '%',
-                style: TextStyle(
-                  color: badgeTextColor,
-                  fontSize: size * 0.25,
-                  fontWeight: FontWeight.w900,
-                  height: 1.0,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+                ]
+              : null,
+        ),
+        child: tile,
+      );
+    }
+    return Image.asset(
+      'assets/brand/digi_mark_320.png',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      color: markColor,
+      colorBlendMode: markColor != null ? BlendMode.srcIn : null,
+      excludeFromSemantics: true,
     );
   }
 }

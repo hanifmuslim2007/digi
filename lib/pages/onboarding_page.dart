@@ -130,7 +130,7 @@ class OnboardingPage extends StatelessWidget {
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 360),
                             child: Text(
-                              'Your Games. Better Prices.',
+                              'Pantau Diskon Game Favorit Anda',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: DiskonGameColors.deepMidnight,
@@ -150,9 +150,7 @@ class OnboardingPage extends StatelessWidget {
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 360),
                             child: Text(
-                              'Discover amazing game deals, track price '
-                              'drops, and never miss your favorite games '
-                              'at the best prices.',
+                              'Temukan diskon game terbaik, pantau harganya, dan jangan sampai kelewatan promo!',
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 color: DiskonGameColors.mutedOnLight,

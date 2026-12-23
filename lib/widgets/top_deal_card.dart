@@ -13,8 +13,8 @@ class TopDealCard extends StatelessWidget {
   final PromoGame promo;
   final bool isDealOfTheDay;
 
-  static const Color _onImageAccent = Color(0xFFC8F04A);
-  static const Color _onImageMuted = Color(0xFFE2E8F0);
+  static const Color _onImageAccent = Color(0xFFDFBEFF);
+  static const Color _onImageMuted = Color(0xFFE7E1F7);
 
   @override
   Widget build(BuildContext context) {
@@ -49,9 +49,9 @@ class TopDealCard extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: const [
-                    Color(0x260C1017),
-                    Color(0x800C1017),
-                    Color(0xF20C1017),
+                    Color(0x290B0720),
+                    Color(0x8C180F3D),
+                    Color(0xF20B0720),
                   ],
                 ),
               ),
@@ -66,27 +66,36 @@ class TopDealCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       if (isDealOfTheDay)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xB80C1017),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Text(
-                            'DEAL OF THE DAY',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 9,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.1,
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xCC25134D),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: const Color(0x66D1B8FF),
+                                width: 0.8,
+                              ),
+                            ),
+                            child: const Text(
+                              'DEAL OF THE DAY',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.1,
+                              ),
                             ),
                           ),
                         )
                       else
                         const SizedBox.shrink(),
+                      const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 9,
@@ -99,7 +108,7 @@ class TopDealCard extends StatelessWidget {
                         child: Text(
                           promo.labelDiskon,
                           style: const TextStyle(
-                            color: Color(0xFF13200D),
+                            color: Color(0xFF0B0720),
                             fontSize: 13,
                             fontWeight: FontWeight.w900,
                           ),

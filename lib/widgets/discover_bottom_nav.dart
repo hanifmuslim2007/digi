@@ -16,18 +16,19 @@ class DiscoverBottomNav extends StatelessWidget {
     this.selectedIndex = 0,
     this.onHome,
     this.onWishlist,
-    this.onAlerts,
+    this.onExplore,
     this.onProfile,
   });
 
   final int selectedIndex;
   final VoidCallback? onHome;
   final VoidCallback? onWishlist;
-  final VoidCallback? onAlerts;
+  final VoidCallback? onExplore;
   final VoidCallback? onProfile;
 
-  /// Tinggi kapsul navigasi.
-  static const double capsuleHeight = 76;
+  /// Tinggi kapsul navigasi. Hanya ikon yang ditampilkan, sehingga
+  /// tingginya dibuat lebih ramping daripada desain berlabel sebelumnya.
+  static const double capsuleHeight = 64;
 
   /// Jarak antara tepi bawah kapsul dan batas atas safe area bawah.
   static const double floatingBottomGap = 14;
@@ -57,7 +58,7 @@ class DiscoverBottomNav extends StatelessWidget {
   static const _items = [
     (label: 'Home', icon: Icons.home_outlined),
     (label: 'Wishlist', icon: Icons.favorite_border),
-    (label: 'Notifikasi', icon: Icons.notifications_none),
+    (label: 'Explore', icon: Icons.explore_outlined),
     (label: 'Profile', icon: Icons.person_outline),
   ];
 
@@ -65,7 +66,7 @@ class DiscoverBottomNav extends StatelessWidget {
     return switch (index) {
       0 => onHome,
       1 => onWishlist,
-      2 => onAlerts,
+      2 => onExplore,
       3 => onProfile,
       _ => null,
     };
@@ -75,15 +76,21 @@ class DiscoverBottomNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final pal = context.palette;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final route = ModalRoute.of(context);
+    final transitionListenable = Listenable.merge([
+      if (route?.animation != null) route!.animation,
+      if (route?.secondaryAnimation != null) route!.secondaryAnimation,
+    ]);
     final screenWidth = MediaQuery.sizeOf(context).width;
     final sideMargin = screenWidth >= 600
         ? tabletHorizontalMargin
         : horizontalMargin;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
-    // Material kaca dari token tema: surface semi-transparan dan border tipis.
-    final glassColor = pal.surface.withValues(alpha: isDark ? 0.74 : 0.80);
-    final borderColor = pal.border.withValues(alpha: isDark ? 0.55 : 0.70);
+    // Material kaca dari token tema: surface ungu-indigo semi-transparan di dark
+    // dan putih bersih semi-transparan di light dengan border tipis.
+    final glassColor = pal.surface.withValues(alpha: isDark ? 0.84 : 0.92);
+    final borderColor = pal.border.withValues(alpha: isDark ? 0.65 : 0.82);
     final capsuleRadius = BorderRadius.circular(capsuleHeight / 2);
 
     return Padding(
@@ -108,9 +115,11 @@ class DiscoverBottomNav extends StatelessWidget {
                   borderRadius: capsuleRadius,
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: isDark ? 0.38 : 0.12,
-                      ),
+                      color:
+                          (isDark
+                                  ? const Color(0xFF04020F)
+                                  : const Color(0xFF25134D))
+                              .withValues(alpha: isDark ? 0.45 : 0.10),
                       blurRadius: isDark ? 26 : 20,
                       offset: const Offset(0, 10),
                       spreadRadius: -6,
@@ -121,18 +130,44 @@ class DiscoverBottomNav extends StatelessWidget {
                   borderRadius: capsuleRadius,
                   child: Stack(
                     children: [
-                      // Lapisan kaca: hanya permukaan ini yang di-blur.
-                      // Ikon dan label sengaja berada di luar filter agar
-                      // selalu tajam di atas material frosted glass.
+                      // Lapisan kaca: hanya permukaan ini yang di-blur dan hanya saat
+                      // rute aktif & tidak sedang animasi transisi agar tidak
+                      // memicu GPU blur berlapis di dalam SaveLayer transisi.
                       Positioned.fill(
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: glassColor,
-                              borderRadius: capsuleRadius,
-                              border: Border.all(color: borderColor),
-                            ),
+                        child: RepaintBoundary(
+                          child: ListenableBuilder(
+                            listenable: transitionListenable,
+                            builder: (context, _) {
+                              final settled =
+                                  (route?.isCurrent ?? true) &&
+                                  !(route?.animation?.isAnimating ?? false) &&
+                                  !(route?.secondaryAnimation?.isAnimating ??
+                                      false);
+                              if (!settled) {
+                                return DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: pal.surface.withValues(
+                                      alpha: isDark ? 0.94 : 0.96,
+                                    ),
+                                    borderRadius: capsuleRadius,
+                                    border: Border.all(color: borderColor),
+                                  ),
+                                );
+                              }
+                              return BackdropFilter(
+                                filter: ImageFilter.blur(
+                                  sigmaX: 10,
+                                  sigmaY: 10,
+                                ),
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: glassColor,
+                                    borderRadius: capsuleRadius,
+                                    border: Border.all(color: borderColor),
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                         ),
                       ),
@@ -159,37 +194,20 @@ class DiscoverBottomNav extends StatelessWidget {
                       ),
                       Material(
                         type: MaterialType.transparency,
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            final itemWidth =
-                                constraints.maxWidth / _items.length;
-                            // Ukuran label sama untuk semua item pada
-                            // perangkat yang sama, lalu mengecil merata
-                            // pada layar sempit agar tidak terpotong.
-                            final labelFontSize = itemWidth >= 80
-                                ? 12.0
-                                : itemWidth >= 70
-                                ? 11.0
-                                : 10.0;
-                            return Row(
-                              children: [
-                                for (
-                                  var index = 0;
-                                  index < _items.length;
-                                  index++
-                                )
-                                  Expanded(
-                                    child: _NavItem(
-                                      label: _items[index].label,
-                                      icon: _items[index].icon,
-                                      active: index == selectedIndex,
-                                      labelFontSize: labelFontSize,
-                                      onTap: _callbackFor(index),
-                                    ),
-                                  ),
-                              ],
-                            );
-                          },
+                        // Setiap item mendapat lebar yang sama besar
+                        // (Expanded), sehingga ikon tersebar simetris.
+                        child: Row(
+                          children: [
+                            for (var index = 0; index < _items.length; index++)
+                              Expanded(
+                                child: _NavItem(
+                                  label: _items[index].label,
+                                  icon: _items[index].icon,
+                                  active: index == selectedIndex,
+                                  onTap: _callbackFor(index),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ],
@@ -204,28 +222,29 @@ class DiscoverBottomNav extends StatelessWidget {
   }
 }
 
-/// Satu item navigasi dengan struktur tetap untuk semua menu.
+/// Satu item navigasi yang hanya menampilkan ikon.
 ///
-/// Slot ikon, label, dan indikator memiliki tinggi tetap agar pergantian
-/// tab hanya mengubah warna dan indikator aktif, tanpa layout shift.
+/// Label teks hanya dipertahankan sebagai label semantik untuk
+/// aksesibilitas (screen reader), tidak digambar pada layar. Item aktif
+/// dibedakan lewat warna aksen dan latar tipis bernuansa ungu di belakang ikon.
 class _NavItem extends StatelessWidget {
   const _NavItem({
     required this.label,
     required this.icon,
     required this.active,
-    required this.labelFontSize,
     required this.onTap,
   });
 
   final String label;
   final IconData icon;
   final bool active;
-  final double labelFontSize;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final pal = context.palette;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final color = active ? pal.accent : pal.textMuted;
 
     return Semantics(
@@ -236,67 +255,66 @@ class _NavItem extends StatelessWidget {
         onTap: onTap,
         splashColor: pal.accent.withValues(alpha: 0.14),
         highlightColor: pal.accent.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(28),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // Container ikon seragam: bounding box semua ikon sama meski
-            // glyph aslinya memiliki ruang kosong internal yang berbeda.
-            SizedBox(
-              width: 28,
-              height: 28,
-              child: Center(
-                child: TweenAnimationBuilder<Color?>(
-                  tween: ColorTween(end: color),
-                  duration: const Duration(milliseconds: 200),
+        borderRadius: BorderRadius.circular(
+          DiscoverBottomNav.capsuleHeight / 2,
+        ),
+        // Ikon tepat di tengah selnya secara horizontal dan vertikal.
+        // Stack berukuran seragam menjaga bounding box dan titik pusat semua
+        // ikon tetap identik sambil menampilkan tint tipis saat aktif.
+        child: Center(
+          child: SizedBox(
+            width: 58,
+            height: 42,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                AnimatedOpacity(
+                  opacity: active ? 1.0 : 0.0,
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
                   curve: Curves.easeOut,
-                  builder: (context, animatedColor, child) =>
-                      Icon(icon, size: 24, color: animatedColor ?? color),
-                ),
-              ),
-            ),
-            const SizedBox(height: 3),
-            SizedBox(
-              height: 16,
-              child: Center(
-                child: TweenAnimationBuilder<Color?>(
-                  tween: ColorTween(end: color),
-                  duration: const Duration(milliseconds: 200),
-                  curve: Curves.easeOut,
-                  builder: (context, animatedColor, child) => Text(
-                    label,
-                    maxLines: 1,
-                    softWrap: false,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: animatedColor ?? color,
-                      fontSize: labelFontSize,
-                      fontWeight: FontWeight.w600,
-                      height: 1.2,
+                  child: DecoratedBox(
+                    key: active ? Key('nav-active-pill-$label') : null,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(18),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          const Color(0xFF6A2FC8)
+                              .withValues(alpha: isDark ? 0.34 : 0.14),
+                          const Color(0xFFD874F2)
+                              .withValues(alpha: isDark ? 0.24 : 0.11),
+                        ],
+                      ),
+                      border: Border.all(
+                        color:
+                            (isDark
+                                    ? const Color(0xFFD1B8FF)
+                                    : const Color(0xFF6A2FC8))
+                                .withValues(alpha: isDark ? 0.28 : 0.18),
+                      ),
                     ),
+                    child: const SizedBox.expand(),
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 5),
-            // Slot indikator selalu disediakan, aktif atau tidak, sehingga
-            // kemunculan garis aktif tidak menggeser ikon dan label.
-            SizedBox(
-              height: 4,
-              child: Center(
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOut,
-                  width: 18,
-                  height: 3,
-                  decoration: BoxDecoration(
-                    color: active ? pal.accent : Colors.transparent,
-                    borderRadius: BorderRadius.circular(999),
+                SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: TweenAnimationBuilder<Color?>(
+                    tween: ColorTween(end: color),
+                    duration: reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 200),
+                    curve: Curves.easeOut,
+                    builder: (context, animatedColor, child) =>
+                        Icon(icon, size: 24, color: animatedColor ?? color),
                   ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

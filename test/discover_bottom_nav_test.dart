@@ -7,11 +7,13 @@ import 'package:digi/widgets/discover_bottom_nav.dart';
 const _icons = [
   Icons.home_outlined,
   Icons.favorite_border,
-  Icons.notifications_none,
+  Icons.explore_outlined,
   Icons.person_outline,
 ];
 
-const _labels = ['Home', 'Wishlist', 'Notifikasi', 'Profile'];
+// Label semantik tetap ada untuk aksesibilitas, walau tidak digambar
+// sebagai teks pada layar.
+const _labels = ['Home', 'Wishlist', 'Explore', 'Profile'];
 
 Widget _host({
   int selectedIndex = 0,
@@ -19,7 +21,7 @@ Widget _host({
   bool withFab = false,
   VoidCallback? onHome,
   VoidCallback? onWishlist,
-  VoidCallback? onAlerts,
+  VoidCallback? onExplore,
   VoidCallback? onProfile,
 }) {
   return MaterialApp(
@@ -36,7 +38,7 @@ Widget _host({
         selectedIndex: selectedIndex,
         onHome: onHome,
         onWishlist: onWishlist,
-        onAlerts: onAlerts,
+        onExplore: onExplore,
         onProfile: onProfile,
       ),
     ),
@@ -75,9 +77,12 @@ void main() {
 
       expect(tester.takeException(), isNull);
       for (var i = 0; i < _labels.length; i++) {
-        expect(find.text(_labels[i]), findsOneWidget);
+        // Tanpa teks visual dan tanpa garis indikator.
+        expect(find.text(_labels[i]), findsNothing);
+        expect(find.bySemanticsLabel(_labels[i]), findsOneWidget);
         expect(find.byIcon(_icons[i]), findsOneWidget);
       }
+      expect(find.byType(AnimatedContainer), findsNothing);
 
       final centers = _iconCenters(tester);
       // Semua ikon sejajar secara vertikal.
@@ -93,35 +98,18 @@ void main() {
         expect(gap, closeTo(gaps.first, 1.0));
       }
 
-      final indicators = tester
-          .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
-          .toList();
-      expect(indicators, hasLength(4));
-      for (var i = 0; i < _labels.length; i++) {
-        final labelCenter = tester.getCenter(find.text(_labels[i]));
-        // Label dan indikator berada tepat di tengah itemnya.
-        expect(labelCenter.dx, closeTo(centers[i].dx, 1.0));
-        final indicatorCenter = tester.getCenter(
-          find.byType(AnimatedContainer).at(i),
-        );
-        expect(indicatorCenter.dx, closeTo(centers[i].dx, 1.0));
-        // Baseline label semua item sama.
-        expect(
-          tester.getBottomLeft(find.text(_labels[i])).dy,
-          closeTo(tester.getBottomLeft(find.text(_labels[0])).dy, 0.5),
-        );
-        // Slot indikator selalu ada; hanya item aktif yang berwarna.
-        final decoration = indicators[i].decoration as BoxDecoration;
-        expect(
-          decoration.color,
-          selected == i ? AppPalette.dark.accent : Colors.transparent,
-        );
-      }
-
       // Ikon aktif memakai accent tema, yang lain memakai textMuted tema.
       final activeIcon = tester.widget<Icon>(find.byIcon(_icons[selected]));
       expect(activeIcon.color, AppPalette.dark.accent);
+      expect(
+        find.byKey(Key('nav-active-pill-${_labels[selected]}')),
+        findsOneWidget,
+      );
       final inactiveIndex = (selected + 1) % _labels.length;
+      expect(
+        find.byKey(Key('nav-active-pill-${_labels[inactiveIndex]}')),
+        findsNothing,
+      );
       final inactiveIcon = tester.widget<Icon>(
         find.byIcon(_icons[inactiveIndex]),
       );
@@ -135,9 +123,6 @@ void main() {
     await tester.pumpWidget(_host(selectedIndex: 0));
     await tester.pumpAndSettle();
     final beforeCenters = _iconCenters(tester);
-    final beforeLabelTops = [
-      for (final label in _labels) tester.getTopLeft(find.text(label)).dy,
-    ];
 
     await tester.pumpWidget(_host(selectedIndex: 2));
     await tester.pumpAndSettle();
@@ -146,10 +131,6 @@ void main() {
     for (var i = 0; i < _labels.length; i++) {
       expect(afterCenters[i].dx, closeTo(beforeCenters[i].dx, 0.5));
       expect(afterCenters[i].dy, closeTo(beforeCenters[i].dy, 0.5));
-      expect(
-        tester.getTopLeft(find.text(_labels[i])).dy,
-        closeTo(beforeLabelTops[i], 0.5),
-      );
     }
   });
 
@@ -165,28 +146,13 @@ void main() {
 
     expect(tester.takeException(), isNull);
     for (final label in _labels) {
-      expect(find.text(label), findsOneWidget);
+      expect(find.text(label), findsNothing);
     }
 
-    final activeIcon = tester.widget<Icon>(
-      find.byIcon(Icons.notifications_none),
-    );
+    final activeIcon = tester.widget<Icon>(find.byIcon(Icons.explore_outlined));
     expect(activeIcon.color, AppPalette.light.accent);
     final inactiveIcon = tester.widget<Icon>(find.byIcon(Icons.home_outlined));
     expect(inactiveIcon.color, AppPalette.light.textMuted);
-
-    // Ukuran label semua item sama pada perangkat yang sama.
-    final styles = [
-      for (final label in _labels) tester.widget<Text>(find.text(label)).style!,
-    ];
-    expect(styles, hasLength(4));
-    final fontSize = styles.first.fontSize;
-    for (final style in styles) {
-      expect(style.fontSize, fontSize);
-      expect(style.fontWeight, FontWeight.w600);
-    }
-    expect(styles[2].color, AppPalette.light.accent);
-    expect(styles[0].color, AppPalette.light.textMuted);
   });
 
   testWidgets('kapsul mengambang dengan margin dan safe area yang benar', (
@@ -262,19 +228,27 @@ void main() {
   testWidgets('tap pada item memanggil callback yang benar', (tester) async {
     _setScreen(tester);
     var wishlistTaps = 0;
+    var exploreTaps = 0;
     var profileTaps = 0;
 
     await tester.pumpWidget(
-      _host(onWishlist: () => wishlistTaps++, onProfile: () => profileTaps++),
+      _host(
+        onWishlist: () => wishlistTaps++,
+        onExplore: () => exploreTaps++,
+        onProfile: () => profileTaps++,
+      ),
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Wishlist'));
+    await tester.tap(find.byIcon(Icons.favorite_border));
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.explore_outlined));
     await tester.pump();
     await tester.tap(find.byIcon(Icons.person_outline));
     await tester.pump();
 
     expect(wishlistTaps, 1);
+    expect(exploreTaps, 1);
     expect(profileTaps, 1);
   });
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../models/promo_game.dart';
@@ -12,7 +13,7 @@ import '../widgets/discover_header.dart';
 import '../widgets/platform_filter_row.dart';
 import '../widgets/top_deals_carousel.dart';
 import '../widgets/trending_drop_tile.dart';
-import 'alerts_page.dart';
+import 'explore_page.dart';
 import 'game_detail_page.dart';
 import 'profile_page.dart';
 import 'promo_form_page.dart';
@@ -31,6 +32,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
   static const _jumlahPerHalaman = 4;
 
   final ScrollController _scrollController = ScrollController();
+  final FocusNode _searchFocusNode = FocusNode();
   int _visibleCount = _jumlahPerHalaman;
   bool _loadingMore = false;
   DateTime? _terakhirRefresh;
@@ -62,7 +64,25 @@ class _DiscoverPageState extends State<DiscoverPage> {
   void dispose() {
     _scrollController.removeListener(_saatGulir);
     _scrollController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
+  }
+
+  Future<void> _fokusPencarian() async {
+    if (_scrollController.hasClients && _scrollController.offset > 0) {
+      final reduceMotion = MediaQuery.disableAnimationsOf(context);
+      if (reduceMotion) {
+        _scrollController.jumpTo(0);
+      } else {
+        await _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+        );
+      }
+    }
+    if (!mounted) return;
+    _searchFocusNode.requestFocus();
   }
 
   void _saatGulir() {
@@ -103,10 +123,14 @@ class _DiscoverPageState extends State<DiscoverPage> {
   }
 
   void _bukaDetail(BuildContext context, int idPromo) {
-    Navigator.push(
-      context,
-      MaterialPageRoute<void>(builder: (_) => GameDetailPage(idPromo: idPromo)),
-    );
+    _bukaHalaman(context, GameDetailPage(idPromo: idPromo));
+  }
+
+  void _bukaHalaman(BuildContext context, Widget halaman) {
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => halaman));
   }
 
   @override
@@ -135,253 +159,283 @@ class _DiscoverPageState extends State<DiscoverPage> {
       });
     }
 
-    return Scaffold(
-      extendBody: true,
-      backgroundColor: context.palette.background,
-      floatingActionButton: !isAdmin
-          ? null
-          : FloatingActionButton(
-              backgroundColor: context.palette.accent,
-              foregroundColor: context.palette.onAccent,
-              tooltip: 'Tambah promo (Admin)',
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => PromoFormPage()),
-                );
-              },
-              child: Icon(Icons.add),
-            ),
-      body: SafeArea(
-        bottom: false,
-        child: RefreshIndicator(
-          color: context.palette.accent,
-          backgroundColor: context.palette.surface,
-          onRefresh: provider.loadPromos,
-          child: SingleChildScrollView(
-            controller: _scrollController,
-            physics: AlwaysScrollableScrollPhysics(),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                DiscoverHeader(),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    20,
-                    8,
-                    20,
-                    DiscoverBottomNav.contentBottomPadding(context),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pal = context.palette;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        extendBody: true,
+        backgroundColor: pal.background,
+        floatingActionButton: !isAdmin
+            ? null
+            : FloatingActionButton(
+                backgroundColor: pal.accent,
+                foregroundColor: pal.onAccent,
+                tooltip: 'Tambah promo (Admin)',
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(builder: (_) => PromoFormPage()),
+                  );
+                },
+                child: Icon(Icons.add),
+              ),
+        body: Stack(
+          children: [
+            if (isDark)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 260,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    key: const Key('home-dark-purple-mix'),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          const Color(0xFF4738B9).withValues(alpha: 0.34),
+                          const Color(0xFF25134D).withValues(alpha: 0.22),
+                          pal.background.withValues(alpha: 0.0),
+                        ],
+                        stops: const [0.0, 0.48, 1.0],
+                      ),
+                    ),
                   ),
+                ),
+              ),
+            SafeArea(
+              bottom: false,
+              child: RefreshIndicator(
+                color: pal.accent,
+                backgroundColor: pal.surface,
+                onRefresh: provider.refreshPromos,
+                child: SingleChildScrollView(
+                  controller: _scrollController,
+                  physics: AlwaysScrollableScrollPhysics(),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      CustomSearchBar(onChanged: provider.setQuery),
-                      const SizedBox(height: 12),
-                      PlatformFilterRow(
-                        selected: provider.platform,
-                        onChanged: provider.setPlatform,
-                      ),
-                      const SizedBox(height: 12),
-                      if (isAdmin) ...[
-                        CheapSharkSyncButton(),
-                        const SizedBox(height: 10),
-                        const _RealtimePromoEntry(),
-                      ],
-                      const SizedBox(height: 20),
-                      if (provider.loading && promos.isEmpty)
-                        Padding(
-                          padding: EdgeInsets.symmetric(vertical: 64),
-                          child: Center(
-                            child: CircularProgressIndicator(
-                              color: context.palette.accent,
-                            ),
-                          ),
-                        )
-                      else if (provider.error != null && promos.isEmpty)
-                        Padding(
-                          padding: EdgeInsets.symmetric(vertical: 48),
-                          child: Column(
-                            children: [
-                              Text(
-                                provider.error!,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: context.palette.textMuted,
-                                  fontSize: 12,
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              OutlinedButton.icon(
-                                onPressed: provider.loadPromos,
-                                icon: const Icon(Icons.refresh, size: 16),
-                                label: const Text('Coba lagi'),
-                              ),
-                            ],
-                          ),
-                        )
-                      else ...[
-                        if (topDeals.isNotEmpty) ...[
-                          const _SectionHeading(
-                            title: 'Top Deals',
-                            action: '4 terpopuler',
-                          ),
-                          const SizedBox(height: 12),
-                          TopDealsCarousel(
-                            promos: topDeals,
-                            onTap: (promo) =>
-                                _bukaDetail(context, promo.idPromo),
-                          ),
-                          const SizedBox(height: 20),
-                        ],
-                        _SectionHeading(
-                          title: 'Trending Drops',
-                          action: 'View all',
+                      DiscoverHeader(onSearchTap: _fokusPencarian),
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          20,
+                          8,
+                          20,
+                          DiscoverBottomNav.contentBottomPadding(context),
                         ),
-                        const SizedBox(height: 8),
-                        if (trending.isEmpty && adaFilter)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 24),
-                            child: Center(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.search_off_outlined,
-                                    color: context.palette.iconColor,
-                                    size: 28,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    'Game tidak ditemukan. Coba kata kunci atau filter lain.',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      color: context.palette.textMuted,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            CustomSearchBar(
+                              focusNode: _searchFocusNode,
+                              onChanged: provider.setQuery,
                             ),
-                          )
-                        else if (promos.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 24),
-                            child: Center(
-                              child: Text(
-                                'Belum ada promo. Tarik ke bawah untuk memperbarui.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: context.palette.textMuted,
-                                  fontSize: 12,
-                                ),
-                              ),
+                            const SizedBox(height: 12),
+                            PlatformFilterRow(
+                              selected: provider.platform,
+                              onChanged: provider.setPlatform,
                             ),
-                          )
-                        else if (trendingTampil.isNotEmpty)
-                          Column(
-                            children: [
-                              for (
-                                var i = 0;
-                                i < trendingTampil.length;
-                                i++
-                              ) ...[
-                                if (i > 0)
-                                  Divider(
-                                    height: 1,
-                                    indent: 66,
-                                    color: context.palette.border,
-                                  ),
-                                GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () => _bukaDetail(
-                                    context,
-                                    trendingTampil[i].idPromo,
-                                  ),
-                                  child: TrendingDropTile(
-                                    title: trendingTampil[i].namaGame,
-                                    platform: trendingTampil[i].platformRingkas,
-                                    store: trendingTampil[i].daftarToko.join(
-                                      ', ',
-                                    ),
-                                    originalPrice:
-                                        trendingTampil[i].formatHargaAwal,
-                                    currentPrice:
-                                        trendingTampil[i].formatHargaDiskon,
-                                    discount: trendingTampil[i].labelDiskon,
-                                    imageUrl: trendingTampil[i].gambarGame,
-                                  ),
-                                ),
-                              ],
+                            const SizedBox(height: 12),
+                            if (isAdmin) ...[
+                              CheapSharkSyncButton(),
+                              const SizedBox(height: 10),
+                              const _RealtimePromoEntry(),
                             ],
-                          ),
-                        if (_loadingMore)
-                          Padding(
-                            padding: EdgeInsets.symmetric(vertical: 18),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                SizedBox(
-                                  width: 18,
-                                  height: 18,
+                            const SizedBox(height: 20),
+                            if (provider.loading && promos.isEmpty)
+                              Padding(
+                                padding: EdgeInsets.symmetric(vertical: 64),
+                                child: Center(
                                   child: CircularProgressIndicator(
-                                    strokeWidth: 2,
                                     color: context.palette.accent,
                                   ),
                                 ),
-                                SizedBox(width: 10),
-                                Text(
-                                  'Memuat promo lainnya...',
-                                  style: TextStyle(
-                                    color: context.palette.textMuted,
-                                    fontSize: 12,
+                              )
+                            else if (provider.error != null && promos.isEmpty)
+                              Padding(
+                                padding: EdgeInsets.symmetric(vertical: 48),
+                                child: Column(
+                                  children: [
+                                    Text(
+                                      provider.error!,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: context.palette.textMuted,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 16),
+                                    OutlinedButton.icon(
+                                      onPressed: provider.refreshPromos,
+                                      icon: const Icon(Icons.refresh, size: 16),
+                                      label: const Text('Coba lagi'),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            else ...[
+                              if (topDeals.isNotEmpty) ...[
+                                const _SectionHeading(
+                                  title: 'Top Deals',
+                                  action: '4 terpopuler',
+                                ),
+                                const SizedBox(height: 12),
+                                TopDealsCarousel(
+                                  promos: topDeals,
+                                  onTap: (promo) =>
+                                      _bukaDetail(context, promo.idPromo),
+                                ),
+                                const SizedBox(height: 20),
+                              ],
+                              _SectionHeading(
+                                title: 'Trending Drops',
+                                action: 'View all',
+                              ),
+                              const SizedBox(height: 8),
+                              if (trending.isEmpty && adaFilter)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 24,
+                                  ),
+                                  child: Center(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.search_off_outlined,
+                                          color: context.palette.iconColor,
+                                          size: 28,
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          'Game tidak ditemukan. Coba kata kunci atau filter lain.',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            color: context.palette.textMuted,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                )
+                              else if (promos.isEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 24,
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      'Belum ada promo. Tarik ke bawah untuk memperbarui.',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: context.palette.textMuted,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              else if (trendingTampil.isNotEmpty)
+                                Column(
+                                  children: [
+                                    for (
+                                      var i = 0;
+                                      i < trendingTampil.length;
+                                      i++
+                                    ) ...[
+                                      if (i > 0)
+                                        Divider(
+                                          height: 1,
+                                          indent: 66,
+                                          color: context.palette.border,
+                                        ),
+                                      GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () => _bukaDetail(
+                                          context,
+                                          trendingTampil[i].idPromo,
+                                        ),
+                                        child: TrendingDropTile(
+                                          title: trendingTampil[i].namaGame,
+                                          platform:
+                                              trendingTampil[i].platformRingkas,
+                                          store: trendingTampil[i].daftarToko
+                                              .join(', '),
+                                          originalPrice:
+                                              trendingTampil[i].formatHargaAwal,
+                                          currentPrice: trendingTampil[i]
+                                              .formatHargaDiskon,
+                                          discount:
+                                              trendingTampil[i].labelDiskon,
+                                          imageUrl:
+                                              trendingTampil[i].gambarGame,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              if (_loadingMore)
+                                Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 18),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: context.palette.accent,
+                                        ),
+                                      ),
+                                      SizedBox(width: 10),
+                                      Text(
+                                        'Memuat promo lainnya...',
+                                        style: TextStyle(
+                                          color: context.palette.textMuted,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              else if (trendingTampil.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 12,
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      _visibleCount < trending.length
+                                          ? 'Gulir bawah untuk melihat lagi'
+                                          : 'Semua promo sudah ditampilkan',
+                                      style: TextStyle(
+                                        color: context.palette.textMuted,
+                                        fontSize: 11,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ],
-                            ),
-                          )
-                        else if (trendingTampil.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Center(
-                              child: Text(
-                                _visibleCount < trending.length
-                                    ? 'Gulir bawah untuk melihat lagi'
-                                    : 'Semua promo sudah ditampilkan',
-                                style: TextStyle(
-                                  color: context.palette.textMuted,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
+                            ],
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
-      ),
-      bottomNavigationBar: DiscoverBottomNav(
-        onWishlist: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute<void>(builder: (_) => const WishlistPage()),
-          );
-        },
-        onAlerts: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute<void>(builder: (_) => const AlertsPage()),
-          );
-        },
-        onProfile: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute<void>(builder: (_) => const ProfilePage()),
-          );
-        },
+        bottomNavigationBar: DiscoverBottomNav(
+          onWishlist: () => _bukaHalaman(context, const WishlistPage()),
+          onExplore: () => _bukaHalaman(context, const ExplorePage()),
+          onProfile: () => _bukaHalaman(context, const ProfilePage()),
+        ),
       ),
     );
   }
@@ -398,14 +452,19 @@ class _SectionHeading extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          title,
-          style: TextStyle(
-            color: context.palette.text,
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
+        Expanded(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: context.palette.text,
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
+        const SizedBox(width: 12),
         Text(
           action,
           style: TextStyle(color: context.palette.textMuted, fontSize: 12),

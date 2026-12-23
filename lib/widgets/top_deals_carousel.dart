@@ -45,6 +45,8 @@ class _TopDealsCarouselState extends State<TopDealsCarousel> {
     if (widget.promos.length < 2) return;
     _timer = Timer.periodic(const Duration(seconds: 4), (_) {
       if (!mounted || !_controller.hasClients) return;
+      final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? true;
+      if (!isCurrentRoute || !TickerMode.valuesOf(context).enabled) return;
       final halaman = _controller.page?.round() ?? _current;
       final berikutnya = (halaman + 1) % widget.promos.length;
       _controller.animateToPage(

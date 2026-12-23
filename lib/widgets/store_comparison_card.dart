@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../config/app_theme.dart';
 
 class StoreComparisonCard extends StatelessWidget {
@@ -92,7 +93,9 @@ class _HargaBaris extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
               ),
             ),
-            child: Center(child: Icon(icon, color: Colors.white, size: 16)),
+            child: Center(
+              child: Icon(icon, color: context.palette.iconColor, size: 16),
+            ),
           ),
           Expanded(
             child: Column(
@@ -102,10 +105,7 @@ class _HargaBaris extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: TextStyle(
-                    color: context.palette.text,
-                    fontSize: 13,
-                  ),
+                  style: TextStyle(color: context.palette.text, fontSize: 13),
                 ),
                 Text(
                   keterangan,
@@ -117,10 +117,7 @@ class _HargaBaris extends StatelessWidget {
               ],
             ),
           ),
-          Text(
-            harga,
-            style: TextStyle(color: hargaColor, fontSize: 16),
-          ),
+          Text(harga, style: TextStyle(color: hargaColor, fontSize: 16)),
         ],
       ),
     );

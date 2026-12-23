@@ -1,21 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../config/app_theme.dart';
+import '../config/brand_colors.dart';
 import '../providers/auth_provider.dart';
+import '../widgets/diskon_game_logo.dart';
 import 'discover_page.dart';
 
 enum _AuthTab { masuk, daftar }
 
-/// Halaman autentikasi DiGi.
+/// Halaman autentikasi DiGi dengan header gradasi ungu dan sheet form putih.
 ///
-/// Tab Masuk dan Daftar berbagi satu halaman. Login/registrasi/reset
-/// email diteruskan ke [AuthProvider], sedangkan Google tetap memakai
-/// [AuthProvider.signInWithGoogle] yang sudah ada.
+/// Mode Masuk dan Daftar berbagi satu halaman tanpa segmen ganda; pengguna
+/// berpindah lewat tautan di bagian bawah sheet. Seluruh aksi email,
+/// registrasi, reset password, dan Google tetap memanggil [AuthProvider].
 ///
-/// [initialRegister] membuka halaman langsung pada tab Daftar;
-/// dipakai tombol Get Started di onboarding. Default `false`
-/// (tab Masuk) mempertahankan perilaku semua pemanggilan lama.
+/// [initialRegister] membuka halaman langsung pada mode Daftar; dipakai
+/// tombol Get Started di onboarding.
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key, this.initialRegister = false});
 
@@ -42,8 +43,6 @@ class _LoginPageState extends State<LoginPage> {
   bool _showLoginPassword = false;
   bool _showRegisterPassword = false;
   bool _showRegisterConfirmPassword = false;
-  bool _agreeTerms = false;
-  String? _termsError;
 
   static final RegExp _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
@@ -125,14 +124,6 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _submitRegister() async {
     if (!_registerFormKey.currentState!.validate()) return;
 
-    if (!_agreeTerms) {
-      setState(() {
-        _termsError =
-            'Anda harus menyetujui Terms of Service dan Privacy Policy.';
-      });
-      return;
-    }
-
     FocusScope.of(context).unfocus();
     final auth = context.read<AuthProvider>();
     final berhasil = await auth.registerWithEmail(
@@ -187,40 +178,60 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  static InputDecoration _decorasi(
-    BuildContext context, {
-    required String label,
+  static InputDecoration _decorasi({
     required String hint,
-    required IconData icon,
     Widget? suffixIcon,
     String? helperText,
   }) {
-    final pal = context.palette;
-    OutlineInputBorder border(Color color) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide(color: color),
-    );
+    OutlineInputBorder border(Color color, {double width = 1.1}) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18),
+          borderSide: BorderSide(color: color, width: width),
+        );
 
     return InputDecoration(
-      labelText: label,
       hintText: hint,
       helperText: helperText,
-      helperStyle: TextStyle(color: pal.textSubtle, fontSize: 11),
-      labelStyle: TextStyle(color: pal.textMuted, fontSize: 13),
-      hintStyle: TextStyle(color: pal.textSubtle, fontSize: 13),
-      errorStyle: TextStyle(color: pal.danger, fontSize: 11),
+      helperStyle: const TextStyle(
+        color: DiskonGameColors.mutedOnLight,
+        fontSize: 12,
+      ),
+      hintStyle: const TextStyle(
+        color: DiskonGameColors.loginHint,
+        fontSize: 14,
+      ),
+      errorStyle: const TextStyle(
+        color: DiskonGameColors.loginError,
+        fontSize: 12,
+      ),
       filled: true,
-      fillColor: pal.inputBackground,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-      prefixIcon: Icon(icon, color: pal.textMuted, size: 20),
-      prefixIconConstraints: const BoxConstraints(minWidth: 48),
+      fillColor: DiskonGameColors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
       suffixIcon: suffixIcon,
-      suffixIconConstraints: const BoxConstraints(minWidth: 48),
-      border: border(pal.border),
-      enabledBorder: border(pal.border),
-      focusedBorder: border(pal.accent),
-      errorBorder: border(pal.danger),
-      focusedErrorBorder: border(pal.danger),
+      suffixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      border: border(DiskonGameColors.loginBorder),
+      enabledBorder: border(DiskonGameColors.loginBorder),
+      focusedBorder: border(DiskonGameColors.primaryPurple, width: 1.8),
+      errorBorder: border(DiskonGameColors.loginError, width: 1.3),
+      focusedErrorBorder: border(DiskonGameColors.loginError, width: 1.8),
+    );
+  }
+
+  Widget _labeledField({required String label, required Widget field}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            color: DiskonGameColors.deepMidnight,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 6),
+        field,
+      ],
     );
   }
 
@@ -235,93 +246,39 @@ class _LoginPageState extends State<LoginPage> {
     TextInputAction textInputAction = TextInputAction.next,
     List<String>? autofillHints,
   }) {
-    final pal = context.palette;
-    return TextFormField(
-      controller: controller,
-      obscureText: !visible,
-      enableSuggestions: false,
-      autocorrect: false,
-      keyboardType: TextInputType.visiblePassword,
-      textInputAction: textInputAction,
-      autofillHints: autofillHints,
-      autovalidateMode: AutovalidateMode.onUserInteraction,
-      decoration: _decorasi(
-        context,
-        label: label,
-        hint: hint,
-        helperText: helperText,
-        icon: Icons.lock_outline,
-        suffixIcon: IconButton(
-          tooltip: visible ? 'Sembunyikan password' : 'Tampilkan password',
-          onPressed: onToggleVisible,
-          icon: Icon(
-            visible ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-            color: pal.textMuted,
-            size: 20,
-          ),
+    return _labeledField(
+      label: label,
+      field: TextFormField(
+        controller: controller,
+        obscureText: !visible,
+        enableSuggestions: false,
+        autocorrect: false,
+        keyboardType: TextInputType.visiblePassword,
+        textInputAction: textInputAction,
+        autofillHints: autofillHints,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        scrollPadding: const EdgeInsets.only(bottom: 84),
+        style: const TextStyle(
+          color: DiskonGameColors.deepMidnight,
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
         ),
-      ),
-      validator: validator,
-    );
-  }
-
-  Widget _tabButton({
-    required String label,
-    required bool active,
-    required VoidCallback onTap,
-  }) {
-    final pal = context.palette;
-    return Expanded(
-      child: Semantics(
-        button: true,
-        selected: active,
-        label: label,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            height: 46,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: active ? pal.accent : Colors.transparent,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              label,
-              style: TextStyle(
-                color: active ? pal.onAccent : pal.textMuted,
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-              ),
+        decoration: _decorasi(
+          hint: hint,
+          helperText: helperText,
+          suffixIcon: IconButton(
+            tooltip: visible ? 'Sembunyikan password' : 'Tampilkan password',
+            onPressed: onToggleVisible,
+            icon: Icon(
+              visible
+                  ? Icons.visibility_off_outlined
+                  : Icons.visibility_outlined,
+              color: DiskonGameColors.mutedOnLight,
+              size: 20,
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _segmentedControl() {
-    final pal = context.palette;
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: pal.surfaceAlt,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: pal.border),
-      ),
-      child: Row(
-        children: [
-          _tabButton(
-            label: 'Masuk',
-            active: _tab == _AuthTab.masuk,
-            onTap: () => _pilihTab(_AuthTab.masuk),
-          ),
-          _tabButton(
-            label: 'Daftar',
-            active: _tab == _AuthTab.daftar,
-            onTap: () => _pilihTab(_AuthTab.daftar),
-          ),
-        ],
+        validator: validator,
       ),
     );
   }
@@ -330,69 +287,63 @@ class _LoginPageState extends State<LoginPage> {
     required String label,
     required VoidCallback? onPressed,
   }) {
-    final pal = context.palette;
     return FilledButton(
       onPressed: onPressed,
       style: FilledButton.styleFrom(
-        backgroundColor: pal.accent,
-        foregroundColor: pal.onAccent,
-        disabledBackgroundColor: pal.surfaceAlt,
-        disabledForegroundColor: pal.textSubtle,
-        minimumSize: const Size.fromHeight(54),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+        backgroundColor: DiskonGameColors.primaryPurple,
+        foregroundColor: DiskonGameColors.white,
+        disabledBackgroundColor: DiskonGameColors.paleLavender,
+        disabledForegroundColor: DiskonGameColors.loginDisabledText,
+        elevation: 0,
+        minimumSize: const Size.fromHeight(52),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
       ),
       child: Text(label),
     );
   }
 
   Widget _googleButton(AuthProvider auth, String label) {
-    final pal = context.palette;
     return OutlinedButton(
       onPressed: auth.signingIn ? null : _masukDenganGoogle,
       style: OutlinedButton.styleFrom(
-        backgroundColor: pal.surface,
-        foregroundColor: pal.text,
-        disabledBackgroundColor: pal.surfaceAlt,
-        disabledForegroundColor: pal.textMuted,
-        minimumSize: const Size.fromHeight(54),
-        side: BorderSide(color: pal.border),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        backgroundColor: DiskonGameColors.white,
+        foregroundColor: DiskonGameColors.deepMidnight,
+        disabledBackgroundColor: DiskonGameColors.paleLavender,
+        disabledForegroundColor: DiskonGameColors.loginDisabledText,
+        minimumSize: const Size.fromHeight(52),
+        side: const BorderSide(color: DiskonGameColors.loginBorder, width: 1.1),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: [
           if (auth.signingIn)
-            SizedBox(
+            const SizedBox(
               width: 20,
               height: 20,
               child: CircularProgressIndicator(
-                color: pal.accent,
-                strokeWidth: 2,
+                color: DiskonGameColors.primaryPurple,
+                strokeWidth: 2.2,
+                semanticsLabel: 'Memproses masuk dengan Google',
               ),
             )
           else
-            Container(
-              width: 24,
-              height: 24,
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-              ),
-              child: const Text(
-                'G',
-                style: TextStyle(
-                  color: Color(0xFF4285F4),
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                ),
+            const ExcludeSemantics(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CustomPaint(painter: _GoogleLogoPainter()),
               ),
             ),
           const SizedBox(width: 12),
-          Text(
-            auth.signingIn ? 'Memproses...' : label,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          Flexible(
+            child: Text(
+              auth.signingIn ? 'Memproses...' : label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+            ),
           ),
         ],
       ),
@@ -400,18 +351,25 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Widget _dividerAtau() {
-    final pal = context.palette;
     return Row(
       children: [
-        Expanded(child: Divider(color: pal.border)),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+        const Expanded(
+          child: Divider(color: DiskonGameColors.loginDivider, thickness: 1),
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 14),
           child: Text(
             'atau',
-            style: TextStyle(color: pal.textSubtle, fontSize: 12),
+            style: TextStyle(
+              color: DiskonGameColors.mutedOnLight,
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
-        Expanded(child: Divider(color: pal.border)),
+        const Expanded(
+          child: Divider(color: DiskonGameColors.loginDivider, thickness: 1),
+        ),
       ],
     );
   }
@@ -421,23 +379,28 @@ class _LoginPageState extends State<LoginPage> {
     required String aksi,
     required _AuthTab tujuan,
   }) {
-    final pal = context.palette;
     return Wrap(
       alignment: WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text(pertanyaan, style: TextStyle(color: pal.textMuted, fontSize: 12)),
+        Text(
+          pertanyaan,
+          style: const TextStyle(
+            color: DiskonGameColors.mutedOnLight,
+            fontSize: 13,
+          ),
+        ),
         TextButton(
           onPressed: () => _pilihTab(tujuan),
           style: TextButton.styleFrom(
-            foregroundColor: pal.accent,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            minimumSize: const Size(0, 36),
+            foregroundColor: DiskonGameColors.primaryPurple,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+            minimumSize: const Size(44, 44),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
           child: Text(
             aksi,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
           ),
         ),
       ],
@@ -445,27 +408,30 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Widget _buildLoginForm(AuthProvider auth) {
-    final pal = context.palette;
     return Form(
       key: _loginFormKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextFormField(
-            controller: _loginEmail,
-            keyboardType: TextInputType.emailAddress,
-            textInputAction: TextInputAction.next,
-            autofillHints: const [AutofillHints.email],
-            autovalidateMode: AutovalidateMode.onUserInteraction,
-            decoration: _decorasi(
-              context,
-              label: 'Email',
-              hint: 'nama@email.com',
-              icon: Icons.mail_outline,
+          _labeledField(
+            label: 'Email',
+            field: TextFormField(
+              controller: _loginEmail,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.email],
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              scrollPadding: const EdgeInsets.only(bottom: 84),
+              style: const TextStyle(
+                color: DiskonGameColors.deepMidnight,
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+              ),
+              decoration: _decorasi(hint: 'nama@email.com'),
+              validator: _validasiEmail,
             ),
-            validator: _validasiEmail,
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           _passwordField(
             controller: _loginPassword,
             label: 'Password',
@@ -478,95 +444,104 @@ class _LoginPageState extends State<LoginPage> {
             textInputAction: TextInputAction.done,
             autofillHints: const [AutofillHints.password],
           ),
+          const SizedBox(height: 2),
           Align(
             alignment: Alignment.centerRight,
             child: TextButton(
               onPressed: _bukaResetPassword,
               style: TextButton.styleFrom(
-                foregroundColor: pal.accent,
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                minimumSize: const Size(0, 36),
+                foregroundColor: DiskonGameColors.primaryPurple,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 10,
+                ),
+                minimumSize: const Size(44, 44),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               child: const Text(
                 'Lupa password?',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  decoration: TextDecoration.underline,
+                  decorationColor: DiskonGameColors.primaryPurple,
+                ),
               ),
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
           _primaryButton(
-            label: auth.signingIn ? 'Memproses...' : 'Masuk ke DIGI',
+            label: auth.signingIn ? 'Memproses...' : 'Masuk',
             onPressed: auth.signingIn ? null : _submitLoginEmail,
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           _dividerAtau(),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           _googleButton(auth, 'Masuk dengan Google'),
-          const SizedBox(height: 14),
-          _gantiTab(
-            pertanyaan: 'Belum punya akun?',
-            aksi: 'Daftar sekarang.',
-            tujuan: _AuthTab.daftar,
-          ),
         ],
       ),
     );
   }
 
   Widget _buildRegisterForm(AuthProvider auth) {
-    final pal = context.palette;
     return Form(
       key: _registerFormKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextFormField(
-            controller: _registerName,
-            keyboardType: TextInputType.name,
-            textInputAction: TextInputAction.next,
-            autofillHints: const [AutofillHints.name],
-            autovalidateMode: AutovalidateMode.onUserInteraction,
-            decoration: _decorasi(
-              context,
-              label: 'Nama lengkap',
-              hint: 'Nama kamu',
-              icon: Icons.person_outline,
+          _labeledField(
+            label: 'Nama Lengkap',
+            field: TextFormField(
+              controller: _registerName,
+              keyboardType: TextInputType.name,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.name],
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              scrollPadding: const EdgeInsets.only(bottom: 84),
+              style: const TextStyle(
+                color: DiskonGameColors.deepMidnight,
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+              ),
+              decoration: _decorasi(hint: 'Masukkan nama lengkap'),
+              validator: _validasiNama,
             ),
-            validator: _validasiNama,
           ),
           const SizedBox(height: 12),
-          TextFormField(
-            controller: _registerEmail,
-            keyboardType: TextInputType.emailAddress,
-            textInputAction: TextInputAction.next,
-            autofillHints: const [AutofillHints.email],
-            autovalidateMode: AutovalidateMode.onUserInteraction,
-            decoration: _decorasi(
-              context,
-              label: 'Email',
-              hint: 'nama@email.com',
-              icon: Icons.mail_outline,
+          _labeledField(
+            label: 'Email',
+            field: TextFormField(
+              controller: _registerEmail,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.email],
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              scrollPadding: const EdgeInsets.only(bottom: 84),
+              style: const TextStyle(
+                color: DiskonGameColors.deepMidnight,
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+              ),
+              decoration: _decorasi(hint: 'nama@email.com'),
+              validator: _validasiEmail,
             ),
-            validator: _validasiEmail,
           ),
           const SizedBox(height: 12),
           _passwordField(
             controller: _registerPassword,
             label: 'Password',
-            hint: 'Masukkan password',
+            hint: 'Minimal 8 karakter',
             visible: _showRegisterPassword,
             onToggleVisible: () {
               setState(() => _showRegisterPassword = !_showRegisterPassword);
             },
             validator: _validasiPassword,
-            helperText: 'Password minimal 8 karakter.',
             autofillHints: const [AutofillHints.newPassword],
           ),
           const SizedBox(height: 12),
           _passwordField(
             controller: _registerConfirmPassword,
-            label: 'Konfirmasi password',
+            label: 'Konfirmasi Password',
             hint: 'Ulangi password',
             visible: _showRegisterConfirmPassword,
             onToggleVisible: () {
@@ -578,58 +553,90 @@ class _LoginPageState extends State<LoginPage> {
             textInputAction: TextInputAction.done,
             autofillHints: const [AutofillHints.newPassword],
           ),
-          const SizedBox(height: 4),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Checkbox(
-                value: _agreeTerms,
-                activeColor: pal.accent,
-                checkColor: pal.onAccent,
-                side: BorderSide(color: pal.border),
-                visualDensity: VisualDensity.compact,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(4),
+          const SizedBox(height: 18),
+          _primaryButton(
+            label: auth.signingIn ? 'Memproses...' : 'Buat Akun',
+            onPressed: auth.signingIn ? null : _submitRegister,
+          ),
+          const SizedBox(height: 16),
+          _dividerAtau(),
+          const SizedBox(height: 16),
+          _googleButton(auth, 'Daftar dengan Google'),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeader(double width, bool modeDaftar) {
+    final headlineSize = (width * 0.072).clamp(24.0, 30.0);
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: DiskonGameColors.loginHeaderGradient,
+      ),
+      child: Stack(
+        children: [
+          // Pendar lembut di pojok kanan atas memberi dimensi ungu #9D71E8
+          // tanpa mengurangi kontras teks putih di sisi kiri header.
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(1.05, -0.85),
+                    radius: 1.15,
+                    colors: [
+                      DiskonGameColors.softPurple.withValues(alpha: 0.34),
+                      DiskonGameColors.softPurple.withValues(alpha: 0.0),
+                    ],
+                  ),
                 ),
-                onChanged: (value) {
-                  setState(() {
-                    _agreeTerms = value ?? false;
-                    if (_agreeTerms) _termsError = null;
-                  });
-                },
               ),
-              Expanded(
-                child: GestureDetector(
-                  onTap: () {
-                    setState(() {
-                      _agreeTerms = !_agreeTerms;
-                      if (_agreeTerms) _termsError = null;
-                    });
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: Text.rich(
-                      TextSpan(
-                        style: TextStyle(
-                          color: pal.textMuted,
-                          fontSize: 12,
-                          height: 1.4,
-                        ),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 18),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 430),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const TextSpan(text: 'Saya menyetujui '),
-                          TextSpan(
-                            text: 'Terms of Service',
+                          const DiskonGameLogo(
+                            markSize: 32,
+                            fontSize: 20,
+                            onDark: false,
+                            wordmarkColor: DiskonGameColors.white,
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            modeDaftar
+                                ? 'Buat Akun\nDiGi Baru'
+                                : 'Selamat Datang\nKembali!',
                             style: TextStyle(
-                              color: pal.accent,
+                              color: DiskonGameColors.white,
+                              fontSize: headlineSize,
                               fontWeight: FontWeight.w800,
+                              letterSpacing: -0.6,
+                              height: 1.14,
                             ),
                           ),
-                          const TextSpan(text: ' dan '),
-                          TextSpan(
-                            text: 'Privacy Policy.',
-                            style: TextStyle(
-                              color: pal.accent,
-                              fontWeight: FontWeight.w800,
+                          const SizedBox(height: 8),
+                          Text(
+                            modeDaftar
+                                ? 'Daftar untuk mulai memantau diskon dan '
+                                      'wishlist game favoritmu.'
+                                : 'Masuk untuk memantau diskon dan wishlist '
+                                      'game favoritmu.',
+                            style: const TextStyle(
+                              color: DiskonGameColors.paleLavender,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w500,
+                              height: 1.4,
                             ),
                           ),
                         ],
@@ -638,31 +645,16 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                 ),
               ),
-            ],
-          ),
-          if (_termsError != null) ...[
-            Padding(
-              padding: const EdgeInsets.only(left: 4, top: 2),
-              child: Text(
-                _termsError!,
-                style: TextStyle(color: pal.danger, fontSize: 11),
+              Container(
+                height: 24,
+                decoration: const BoxDecoration(
+                  color: DiskonGameColors.white,
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(28),
+                  ),
+                ),
               ),
-            ),
-          ],
-          const SizedBox(height: 8),
-          _primaryButton(
-            label: auth.signingIn ? 'Memproses...' : 'Buat Akun',
-            onPressed: auth.signingIn ? null : _submitRegister,
-          ),
-          const SizedBox(height: 18),
-          _dividerAtau(),
-          const SizedBox(height: 14),
-          _googleButton(auth, 'Daftar dengan Google'),
-          const SizedBox(height: 14),
-          _gantiTab(
-            pertanyaan: 'Sudah punya akun?',
-            aksi: 'Masuk sekarang.',
-            tujuan: _AuthTab.masuk,
+            ],
           ),
         ],
       ),
@@ -672,105 +664,204 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    final pal = context.palette;
     final modeDaftar = _tab == _AuthTab.daftar;
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final width = MediaQuery.sizeOf(context).width;
 
-    return Scaffold(
-      backgroundColor: pal.background,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(24, 28, 24, 32 + bottomInset),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 430),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Image.asset(
-                      'assets/brand/digi_app_icon_1024.png',
-                      width: 76,
-                      height: 76,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'DIGI',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: pal.accent,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 3,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    modeDaftar ? 'Buat akun DIGI' : 'Selamat datang kembali!',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: pal.text,
-                      fontSize: 27,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    modeDaftar
-                        ? 'Daftar untuk memantau diskon dan wishlist game '
-                              'favoritmu.'
-                        : 'Masuk untuk memantau diskon dan wishlist game '
-                              'favoritmu.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: pal.textMuted,
-                      fontSize: 13,
-                      height: 1.45,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  _segmentedControl(),
-                  const SizedBox(height: 18),
-                  if (auth.error != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: pal.surfaceAlt,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: pal.danger),
-                      ),
-                      child: Text(
-                        auth.error!,
-                        style: TextStyle(color: pal.danger, fontSize: 12),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                  if (modeDaftar)
-                    _buildRegisterForm(auth)
-                  else
-                    _buildLoginForm(auth),
-                  const SizedBox(height: 18),
-                  Text(
-                    'PLAY MORE. PAY LESS.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: pal.textSubtle,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 1.4,
-                    ),
-                  ),
-                ],
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: DiskonGameColors.white,
+        systemNavigationBarIconBrightness: Brightness.dark,
+      ),
+      child: Scaffold(
+        backgroundColor: DiskonGameColors.white,
+        body: Stack(
+          children: [
+            // Menjaga area overscroll atas tetap ungu gelap alih-alih putih.
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: 160,
+              child: DecoratedBox(
+                decoration: const BoxDecoration(
+                  gradient: DiskonGameColors.loginHeaderGradient,
+                ),
               ),
             ),
-          ),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: constraints.maxHeight,
+                    ),
+                    child: IntrinsicHeight(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildHeader(width, modeDaftar),
+                          Expanded(
+                            child: ColoredBox(
+                              color: DiskonGameColors.white,
+                              child: SafeArea(
+                                top: false,
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    24,
+                                    4,
+                                    24,
+                                    20,
+                                  ),
+                                  child: Center(
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 430,
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          if (auth.error != null) ...[
+                                            Container(
+                                              padding: const EdgeInsets.all(12),
+                                              decoration: BoxDecoration(
+                                                color: DiskonGameColors
+                                                    .loginErrorSurface,
+                                                borderRadius:
+                                                    BorderRadius.circular(14),
+                                                border: Border.all(
+                                                  color: DiskonGameColors
+                                                      .loginError,
+                                                ),
+                                              ),
+                                              child: Row(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  const Padding(
+                                                    padding: EdgeInsets.only(
+                                                      top: 1,
+                                                    ),
+                                                    child: Icon(
+                                                      Icons.error_outline,
+                                                      size: 18,
+                                                      color: DiskonGameColors
+                                                          .loginError,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                  Expanded(
+                                                    child: Text(
+                                                      auth.error!,
+                                                      style: const TextStyle(
+                                                        color: DiskonGameColors
+                                                            .loginError,
+                                                        fontSize: 12.5,
+                                                        height: 1.4,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            const SizedBox(height: 16),
+                                          ],
+                                          AnimatedSwitcher(
+                                            duration: disableAnimations
+                                                ? Duration.zero
+                                                : const Duration(
+                                                    milliseconds: 220,
+                                                  ),
+                                            child: KeyedSubtree(
+                                              key: ValueKey(_tab),
+                                              child: modeDaftar
+                                                  ? _buildRegisterForm(auth)
+                                                  : _buildLoginForm(auth),
+                                            ),
+                                          ),
+                                          const Spacer(),
+                                          const SizedBox(height: 14),
+                                          _gantiTab(
+                                            pertanyaan: modeDaftar
+                                                ? 'Sudah punya akun?'
+                                                : 'Belum punya akun?',
+                                            aksi: modeDaftar
+                                                ? 'Masuk'
+                                                : 'Daftar',
+                                            tujuan: modeDaftar
+                                                ? _AuthTab.masuk
+                                                : _AuthTab.daftar,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
         ),
       ),
     );
   }
+}
+
+/// Ikon G empat warna Google agar tombol Google tetap tajam di semua DPI
+/// tanpa menambah aset eksternal.
+class _GoogleLogoPainter extends CustomPainter {
+  const _GoogleLogoPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = size.width * 0.21;
+    final rect = Rect.fromCircle(
+      center: Offset(size.width / 2, size.height / 2),
+      radius: (size.width - stroke) / 2,
+    );
+
+    Paint arcPaint(Color color) => Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.butt;
+
+    const deg = 3.141592653589793 / 180.0;
+    // Biru (kanan-bawah ke kanan)
+    canvas.drawArc(rect, -10 * deg, 62 * deg, false, arcPaint(const Color(0xFF4285F4)));
+    // Hijau (bawah)
+    canvas.drawArc(rect, 50 * deg, 108 * deg, false, arcPaint(const Color(0xFF34A853)));
+    // Kuning (kiri)
+    canvas.drawArc(rect, 156 * deg, 58 * deg, false, arcPaint(const Color(0xFFFBBC05)));
+    // Merah (atas)
+    canvas.drawArc(rect, 212 * deg, 108 * deg, false, arcPaint(const Color(0xFFEA4335)));
+
+    // Palang horizontal biru huruf G.
+    final barPaint = Paint()
+      ..color = const Color(0xFF4285F4)
+      ..style = PaintingStyle.fill;
+    final top = size.height / 2 - stroke * 0.48;
+    canvas.drawRect(
+      Rect.fromLTWH(size.width * 0.50, top, size.width * 0.47, stroke * 0.96),
+      barPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _GoogleLogoPainter oldDelegate) => false;
 }
 
 class _ResetPasswordDialog extends StatefulWidget {
@@ -810,21 +901,27 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final pal = context.palette;
     return AlertDialog(
-      backgroundColor: pal.surface,
-      title: Text(
+      backgroundColor: DiskonGameColors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: const Text(
         'Lupa password?',
-        style: TextStyle(color: pal.text, fontWeight: FontWeight.w800),
+        style: TextStyle(
+          color: DiskonGameColors.deepMidnight,
+          fontWeight: FontWeight.w800,
+        ),
       ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
+          const Text(
             'Masukkan email akun DiGi kamu untuk meminta tautan '
             'reset password.',
-            style: TextStyle(color: pal.textMuted, height: 1.5),
+            style: TextStyle(
+              color: DiskonGameColors.mutedOnLight,
+              height: 1.5,
+            ),
           ),
           const SizedBox(height: 16),
           TextField(
@@ -833,12 +930,13 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.done,
             autofillHints: const [AutofillHints.email],
+            style: const TextStyle(
+              color: DiskonGameColors.deepMidnight,
+              fontSize: 14,
+            ),
             decoration: _LoginPageState._decorasi(
-              context,
-              label: 'Email',
               hint: 'nama@email.com',
-              icon: Icons.mail_outline,
-            ).copyWith(errorText: _errorText),
+            ).copyWith(labelText: 'Email', errorText: _errorText),
             onChanged: (_) {
               if (_errorText != null) {
                 setState(() => _errorText = null);
@@ -851,14 +949,21 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          style: TextButton.styleFrom(foregroundColor: pal.textMuted),
+          style: TextButton.styleFrom(
+            foregroundColor: DiskonGameColors.mutedOnLight,
+            minimumSize: const Size(44, 44),
+          ),
           child: const Text('Batal'),
         ),
         FilledButton(
           onPressed: _submit,
           style: FilledButton.styleFrom(
-            backgroundColor: pal.accent,
-            foregroundColor: pal.onAccent,
+            backgroundColor: DiskonGameColors.primaryPurple,
+            foregroundColor: DiskonGameColors.white,
+            minimumSize: const Size(44, 44),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+            ),
           ),
           child: const Text('Kirim tautan'),
         ),

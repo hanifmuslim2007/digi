@@ -22,6 +22,8 @@ class PromoGame {
     required this.deskripsi,
     this.sumber = 'manual',
     this.toko = '',
+    this.metacriticScore,
+    this.steamRatingPercent,
   });
 
   final int idPromo;
@@ -36,6 +38,12 @@ class PromoGame {
   final String deskripsi;
   final String sumber;
   final String toko;
+
+  /// Skor Metacritic (0 sampai 100) dari CheapShark, bila tersedia.
+  final int? metacriticScore;
+
+  /// Persentase rating Steam (0 sampai 100) dari CheapShark, bila tersedia.
+  final int? steamRatingPercent;
 
   factory PromoGame.fromJson(Map<String, dynamic> json) {
     return PromoGame(
@@ -53,6 +61,8 @@ class PromoGame {
       deskripsi: json['deskripsi']?.toString() ?? '',
       sumber: json['sumber']?.toString() ?? 'manual',
       toko: json['toko']?.toString() ?? '',
+      metacriticScore: _parseSkor(json['metacritic_score']),
+      steamRatingPercent: _parseSkor(json['steam_rating_percent']),
     );
   }
 
@@ -70,10 +80,27 @@ class PromoGame {
       'deskripsi': deskripsi,
       'sumber': sumber,
       'toko': toko,
+      'metacritic_score': metacriticScore,
+      'steam_rating_percent': steamRatingPercent,
     };
   }
 
+  static int? _parseSkor(Object? value) {
+    final skor = int.tryParse(value?.toString() ?? '');
+    if (skor == null || skor <= 0 || skor > 100) return null;
+    return skor;
+  }
+
   static String formatRupiah(double nilai) => _rupiah.format(nilai);
+
+  /// Rating utama untuk filter dan tampilan: Metacritic bila ada,
+  /// selain itu persentase rating Steam.
+  int? get ratingEfektif => metacriticScore ?? steamRatingPercent;
+
+  String get labelRating {
+    final rating = ratingEfektif;
+    return rating == null ? '' : '★ $rating';
+  }
 
   int get diskonPersen => hargaAwal <= 0
       ? 0

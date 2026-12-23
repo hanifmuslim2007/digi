@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/promo_game.dart';
@@ -5,10 +7,12 @@ import '../models/sync_result.dart';
 import '../services/promo_game_service.dart';
 
 class PromoGameProvider extends ChangeNotifier {
-  PromoGameProvider({PromoGameService? service})
-    : _service = service ?? PromoGameService();
+  PromoGameProvider({PromoGameService? service, Random? random})
+    : _service = service ?? PromoGameService(),
+      _random = random ?? Random();
 
   final PromoGameService _service;
+  final Random _random;
 
   List<PromoGame> _promos = [];
   bool _loading = false;
@@ -58,12 +62,15 @@ class PromoGameProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> loadPromos() async {
+  Future<void> loadPromos({bool shuffle = false}) async {
     _loading = true;
     _error = null;
     notifyListeners();
     try {
       _promos = await _service.fetchPromos();
+      if (shuffle && _promos.length > 1) {
+        _promos.shuffle(_random);
+      }
     } catch (e) {
       _error = _pesan(e);
     } finally {
@@ -71,6 +78,11 @@ class PromoGameProvider extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  /// Muat ulang katalog untuk pull-to-refresh pengguna.
+  /// Isi data sama seperti dari server, tetapi urutannya diacak agar
+  /// tampilan game terasa baru pada setiap refresh.
+  Future<void> refreshPromos() => loadPromos(shuffle: true);
 
   Future<SyncResult?> syncFromCheapShark({String? token}) async {
     _syncing = true;

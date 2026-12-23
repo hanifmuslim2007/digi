@@ -10,6 +10,7 @@ import '../providers/auth_provider.dart';
 import '../providers/realtime_promo_provider.dart';
 import '../providers/theme_mode_provider.dart';
 import '../widgets/discover_bottom_nav.dart';
+import 'explore_page.dart';
 import 'profile_page.dart';
 import 'wishlist_page.dart';
 
@@ -22,6 +23,13 @@ class _AlertGroup {
   final List<AppNotification> items;
 }
 
+class _AlertsResult {
+  const _AlertsResult({required this.items, this.error});
+
+  final List<AppNotification> items;
+  final String? error;
+}
+
 class AlertsPage extends StatefulWidget {
   const AlertsPage({super.key});
 
@@ -30,17 +38,21 @@ class AlertsPage extends StatefulWidget {
 }
 
 class _AlertsPageState extends State<AlertsPage> {
-  Future<List<AppNotification>>? _future;
+  Future<_AlertsResult>? _future;
   int _seenNotificationCount = -1;
+  bool _initialized = false;
 
   _AlertFilter _filter = _AlertFilter.semua;
   final Set<int> _readIds = <int>{};
   bool _readLoaded = false;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _muat());
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialized) {
+      _initialized = true;
+      _future = _loadAll();
+    }
   }
 
   String _readKey() {
@@ -51,7 +63,9 @@ class _AlertsPageState extends State<AlertsPage> {
   Future<void> _loadReadIds() async {
     if (_readLoaded) return;
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       final raw = prefs.getString(_readKey());
       if (raw != null && raw.isNotEmpty) {
         final decoded = jsonDecode(raw);
@@ -71,25 +85,41 @@ class _AlertsPageState extends State<AlertsPage> {
 
   Future<void> _persistReadIds() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       await prefs.setString(_readKey(), jsonEncode(_readIds.toList()));
     } catch (_) {
       // Status baca lokal bersifat best-effort.
     }
   }
 
-  Future<List<AppNotification>> _loadAll() async {
+  Future<_AlertsResult> _loadAll() async {
     await _loadReadIds();
-    if (!mounted) return const [];
-    final rows = await context.read<AuthProvider>().fetchMyNotifications();
-    return rows.map(AppNotification.fromJson).toList();
+    if (!mounted) {
+      return const _AlertsResult(items: <AppNotification>[]);
+    }
+    final result = await context
+        .read<AuthProvider>()
+        .fetchMyNotificationsResult();
+    if (result.error != null) {
+      return _AlertsResult(
+        items: const <AppNotification>[],
+        error: result.error,
+      );
+    }
+    return _AlertsResult(
+      items: result.rows.map(AppNotification.fromJson).toList(),
+    );
   }
 
-  void _muat() {
-    if (!mounted) return;
+  Future<void> _muat() {
+    if (!mounted) return Future<void>.value();
+    final next = _loadAll();
     setState(() {
-      _future = _loadAll();
+      _future = next;
     });
+    return next.then<void>((_) {}, onError: (_) {});
   }
 
   void _tandaiDibaca(int id) {
@@ -226,12 +256,14 @@ class _AlertsPageState extends State<AlertsPage> {
     };
   }
 
-  void _bukaProfile() {
-    Navigator.push(
-      context,
-      MaterialPageRoute<void>(builder: (_) => const ProfilePage()),
-    );
+  void _bukaHalaman(Widget halaman) {
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => halaman));
   }
+
+  void _bukaProfile() => _bukaHalaman(const ProfilePage());
 
   Widget _chipFilter(
     BuildContext context, {
@@ -494,13 +526,35 @@ class _AlertsPageState extends State<AlertsPage> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 8, 0),
+              padding: const EdgeInsets.fromLTRB(12, 6, 8, 0),
               child: Row(
                 children: [
+                  if (Navigator.of(context).canPop()) ...[
+                    IconButton(
+                      key: const Key('alerts-back-button'),
+                      tooltip: 'Kembali',
+                      onPressed: () {
+                        FocusManager.instance.primaryFocus?.unfocus();
+                        Navigator.maybePop(context);
+                      },
+                      constraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
+                      ),
+                      padding: EdgeInsets.zero,
+                      icon: Icon(
+                        Icons.arrow_back,
+                        color: pal.iconColor,
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                  ],
                   Image.asset(
                     'assets/brand/digi_mark_320.png',
                     width: 28,
                     height: 28,
+                    cacheWidth: 96,
                   ),
                   const SizedBox(width: 9),
                   Expanded(
@@ -530,10 +584,19 @@ class _AlertsPageState extends State<AlertsPage> {
               ),
             ),
             Expanded(
-              child: FutureBuilder<List<AppNotification>>(
+              child: FutureBuilder<_AlertsResult>(
                 future: _future,
                 builder: (context, snapshot) {
-                  final items = snapshot.data ?? const <AppNotification>[];
+                  final hasil = snapshot.data;
+                  final items = hasil?.items ?? const <AppNotification>[];
+                  final errorMessage =
+                      hasil?.error ??
+                      (snapshot.hasError
+                          ? snapshot.error.toString().replaceFirst(
+                              'Exception: ',
+                              '',
+                            )
+                          : null);
                   final belumDibaca = items
                       .where((item) => !_readIds.contains(item.id))
                       .length;
@@ -545,8 +608,9 @@ class _AlertsPageState extends State<AlertsPage> {
                   return RefreshIndicator(
                     color: pal.accent,
                     backgroundColor: pal.surface,
-                    onRefresh: () async => _muat(),
+                    onRefresh: _muat,
                     child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
                       padding: EdgeInsets.fromLTRB(
                         20,
                         14,
@@ -663,7 +727,7 @@ class _AlertsPageState extends State<AlertsPage> {
                                 ConnectionState.waiting &&
                             !snapshot.hasData)
                           _skeletonList(context)
-                        else if (snapshot.hasError)
+                        else if (errorMessage != null)
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 40),
                             child: Column(
@@ -676,10 +740,7 @@ class _AlertsPageState extends State<AlertsPage> {
                                 ),
                                 const SizedBox(height: 12),
                                 Text(
-                                  snapshot.error.toString().replaceFirst(
-                                    'Exception: ',
-                                    '',
-                                  ),
+                                  errorMessage,
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     color: pal.textMuted,
@@ -740,13 +801,9 @@ class _AlertsPageState extends State<AlertsPage> {
       ),
       bottomNavigationBar: DiscoverBottomNav(
         selectedIndex: 2,
-        onHome: () => Navigator.pop(context),
-        onWishlist: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute<void>(builder: (_) => const WishlistPage()),
-          );
-        },
+        onHome: () => Navigator.maybePop(context),
+        onWishlist: () => _bukaHalaman(const WishlistPage()),
+        onExplore: () => _bukaHalaman(const ExplorePage()),
         onProfile: _bukaProfile,
       ),
     );

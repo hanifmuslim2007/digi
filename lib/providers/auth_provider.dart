@@ -39,7 +39,15 @@ class AuthProvider extends ChangeNotifier {
   AuthProvider({FirebaseAuth? auth, GoogleSignIn? googleSignIn, Dio? dio})
     : _auth = auth ?? _availableFirebaseAuth(),
       _googleSignIn = googleSignIn ?? GoogleSignIn.instance,
-      _dio = dio ?? Dio();
+      _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 10),
+              receiveTimeout: const Duration(seconds: 10),
+              sendTimeout: const Duration(seconds: 10),
+            ),
+          );
 
   final FirebaseAuth? _auth;
 
@@ -364,27 +372,62 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<List<Map<String, dynamic>>> fetchMyNotifications() async {
+  /// Memuat notifikasi akun secara aman tanpa melempar exception untuk kasus
+  /// sesi berakhir, gangguan jaringan, atau respons non-JSON (mencegah debugger
+  /// pause/ANR pada merged UI thread Android saat membuka halaman Alerts).
+  Future<({List<Map<String, dynamic>> rows, String? error})>
+  fetchMyNotificationsResult() async {
     final token = _sessionToken;
     if (token == null || token.isEmpty) {
-      throw Exception('Sesi berakhir. Silakan masuk kembali.');
+      return (
+        rows: const <Map<String, dynamic>>[],
+        error: 'Sesi berakhir. Silakan masuk kembali.',
+      );
     }
     try {
-      final response = await _dio.get<Map<String, dynamic>>(
+      final response = await _dio.get<dynamic>(
         ApiConfig.myNotifications,
-        options: Options(headers: {'Authorization': 'Bearer $token'}),
+        options: Options(
+          headers: {'Authorization': 'Bearer $token'},
+          validateStatus: (_) => true,
+        ),
       );
-      final data = response.data;
-      if (data?['success'] != true) {
-        throw Exception(
-          data?['message']?.toString() ?? 'Gagal memuat notifikasi.',
+      final raw = response.data;
+      final data = raw is Map ? Map<String, dynamic>.from(raw) : null;
+      if (data == null || data['success'] != true) {
+        return (
+          rows: const <Map<String, dynamic>>[],
+          error: data?['message']?.toString() ?? 'Gagal memuat notifikasi.',
         );
       }
-      final rows = data?['data'] as List<dynamic>? ?? const [];
-      return rows.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+      final rawRows = data['data'];
+      if (rawRows is! List) {
+        return (rows: const <Map<String, dynamic>>[], error: null);
+      }
+      final rows = rawRows
+          .whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .toList();
+      return (rows: rows, error: null);
     } on DioException catch (e) {
-      throw Exception(_pesanEmailError(e, 'Gagal memuat notifikasi.'));
+      return (
+        rows: const <Map<String, dynamic>>[],
+        error: _pesanEmailError(e, 'Gagal memuat notifikasi.'),
+      );
+    } catch (_) {
+      return (
+        rows: const <Map<String, dynamic>>[],
+        error: 'Gagal memuat notifikasi.',
+      );
     }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchMyNotifications() async {
+    final result = await fetchMyNotificationsResult();
+    if (result.error != null) {
+      throw Exception(result.error);
+    }
+    return result.rows;
   }
 
   /// Daftarkan token FCM perangkat ini pada akun backend yang sedang login.

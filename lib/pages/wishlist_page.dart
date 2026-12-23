@@ -7,7 +7,7 @@ import '../providers/auth_provider.dart';
 import '../providers/promo_game_provider.dart';
 import '../providers/wishlist_provider.dart';
 import '../widgets/discover_bottom_nav.dart';
-import 'alerts_page.dart';
+import 'explore_page.dart';
 import 'game_detail_page.dart';
 import 'profile_page.dart';
 
@@ -617,10 +617,10 @@ class _WishlistPageState extends State<WishlistPage> {
       bottomNavigationBar: DiscoverBottomNav(
         selectedIndex: 1,
         onHome: () => Navigator.pop(context),
-        onAlerts: () {
+        onExplore: () {
           Navigator.push(
             context,
-            MaterialPageRoute<void>(builder: (_) => const AlertsPage()),
+            MaterialPageRoute<void>(builder: (_) => const ExplorePage()),
           );
         },
         onProfile: () {
